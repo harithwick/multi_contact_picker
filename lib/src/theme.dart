@@ -142,8 +142,9 @@ class MultiContactPickerTheme extends ThemeExtension<MultiContactPickerTheme> {
     );
   }
 
-  /// The colours for [style] in [context]: the app's extension if it set one,
-  /// otherwise the defaults described on [MultiContactPickerTheme].
+  /// The colours for the Cupertino or Material look in [context]: the app's
+  /// extension if it set one, otherwise the defaults described on
+  /// [MultiContactPickerTheme].
   static MultiContactPickerTheme of(
     BuildContext context, {
     required bool cupertino,
