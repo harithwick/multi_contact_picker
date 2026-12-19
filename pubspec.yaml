@@ -6,6 +6,15 @@ version: 2.0.0
 homepage: https://github.com/harithwick/multi_contact_picker
 repository: https://github.com/harithwick/multi_contact_picker
 issue_tracker: https://github.com/harithwick/multi_contact_picker/issues
+screenshots:
+  - description: Contact list with A-Z section headers and index
+    path: doc/screenshots/list.png
+  - description: Searching contacts by name
+    path: doc/screenshots/search.png
+  - description: Several contacts selected, shown as chips
+    path: doc/screenshots/selected.png
+  - description: Dark mode
+    path: doc/screenshots/dark.png
 topics:
   - contacts
   - contact-picker
