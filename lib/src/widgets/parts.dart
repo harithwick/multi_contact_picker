@@ -569,9 +569,12 @@ class LimitNotice extends StatelessWidget {
 
 /// The letter above a group of contacts.
 class SectionHeader extends StatelessWidget {
-  const SectionHeader({super.key, required this.letter});
+  const SectionHeader({super.key, required this.letter, this.endInset = 0});
 
   final String letter;
+
+  /// Room kept clear on the end side for the A-Z index.
+  final double endInset;
 
   @override
   Widget build(BuildContext context) {
@@ -582,7 +585,7 @@ class SectionHeader extends StatelessWidget {
       header: true,
       child: Container(
         alignment: AlignmentDirectional.centerStart,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsetsDirectional.only(start: 16, end: 16 + endInset),
         color: scope.cupertino ? colors.surfaceGrouped : colors.surface,
         child: Text(
           letter,

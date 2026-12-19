@@ -25,6 +25,7 @@ class ContactTile extends StatelessWidget {
     this.avatarColor,
     this.enabled = true,
     this.showSeparator = true,
+    this.endInset = 0,
   });
 
   final PickerContact contact;
@@ -40,6 +41,10 @@ class ContactTile extends StatelessWidget {
 
   /// iOS only: the hairline under the row. Off for the last row of a section.
   final bool showSeparator;
+
+  /// Room kept clear on the end side, for the A-Z index. The row's
+  /// background still runs to the edge.
+  final double endInset;
 
   static const _disabledOpacity = 0.38;
 
@@ -93,6 +98,7 @@ class ContactTile extends StatelessWidget {
         selected: selected,
         onTap: onTap,
         showSeparator: showSeparator,
+        endInset: endInset,
         avatar: avatar,
         labels: labels,
       );
@@ -102,7 +108,7 @@ class ContactTile extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsetsDirectional.only(start: 16, end: 4),
+            padding: EdgeInsetsDirectional.only(start: 16, end: 4 + endInset),
             child: Row(
               children: [
                 avatar,
@@ -143,6 +149,7 @@ class _CupertinoRow extends StatefulWidget {
     required this.selected,
     required this.onTap,
     required this.showSeparator,
+    required this.endInset,
     required this.avatar,
     required this.labels,
   });
@@ -150,6 +157,7 @@ class _CupertinoRow extends StatefulWidget {
   final bool selected;
   final VoidCallback onTap;
   final bool showSeparator;
+  final double endInset;
   final Widget avatar;
   final Widget labels;
 
@@ -198,7 +206,9 @@ class _CupertinoRowState extends State<_CupertinoRow> {
                         : null,
                   ),
                   child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 16),
+                    padding: EdgeInsetsDirectional.only(
+                      end: 16 + widget.endInset,
+                    ),
                     child: SizedBox.expand(child: widget.labels),
                   ),
                 ),

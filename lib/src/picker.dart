@@ -517,16 +517,28 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     }
   }
 
-  Widget _tile(BuildContext context, int index, PickerContact c) {
+  Widget _tile(
+    BuildContext context,
+    int index,
+    PickerContact c,
+    double endInset,
+  ) {
     final selected = _controller.isSelected(c.id);
     void toggle() => _toggle(c);
+    // Custom rows keep clear of the A-Z index.
+    Widget inset(Widget row) => endInset == 0
+        ? row
+        : Padding(
+            padding: EdgeInsetsDirectional.only(end: endInset),
+            child: row,
+          );
     if (widget.tileBuilder != null) {
-      return widget.tileBuilder!(context, c, selected, toggle);
+      return inset(widget.tileBuilder!(context, c, selected, toggle));
     }
     // ignore: deprecated_member_use_from_same_package
     final legacy = widget.contactBuilder;
     if (legacy != null) {
-      return InkWell(onTap: toggle, child: legacy(context, c, selected));
+      return inset(InkWell(onTap: toggle, child: legacy(context, c, selected)));
     }
     final next = index + 1 < _rows.length ? _rows[index + 1] : null;
     return ContactTile(
@@ -538,6 +550,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       avatarColor: widget.leadingAvatarColor,
       enabled: selected || _controller.canSelectMore,
       showSeparator: next is PickerContact,
+      endInset: endInset,
     );
   }
 
@@ -779,13 +792,16 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     final headerExtent = _headerExtent;
     final letters = _letterRow.keys.toList();
     final showIndex = letters.length > 1;
+    final endInset = showIndex ? 24.0 : 0.0;
 
     final list = Scrollbar(
       controller: _scrollController,
       child: ListView.builder(
         controller: _scrollController,
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: EdgeInsets.only(right: showIndex ? 24 : 0, bottom: 24),
+        // Rows run to the screen edge under the A-Z index, with their
+        // content inset, so a selected row's tint isn't cut short.
+        padding: const EdgeInsets.only(bottom: 24),
         itemCount: _rows.length,
         itemExtentBuilder: (index, _) =>
             index < _rows.length && _rows[index] is String
@@ -793,8 +809,10 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             : rowExtent,
         itemBuilder: (context, index) {
           final row = _rows[index];
-          if (row is String) return SectionHeader(letter: row);
-          return _tile(context, index, row as PickerContact);
+          if (row is String) {
+            return SectionHeader(letter: row, endInset: endInset);
+          }
+          return _tile(context, index, row as PickerContact, endInset);
         },
       ),
     );
@@ -809,7 +827,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
         if (_letterRow.isNotEmpty)
           Positioned(
             left: 0,
-            right: showIndex ? 24 : 0,
+            right: 0,
             top: 0,
             height: headerExtent,
             child: _StickyHeader(
@@ -818,6 +836,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
                 for (final e in _letterRow.entries) (e.key, _offsetOf(e.value)),
               ],
               extent: headerExtent,
+              endInset: endInset,
             ),
           ),
         if (showIndex)
@@ -848,9 +867,11 @@ class _StickyHeader extends StatelessWidget {
     required this.controller,
     required this.headers,
     required this.extent,
+    required this.endInset,
   });
 
   final ScrollController controller;
+  final double endInset;
 
   /// Each section letter with the scroll offset of its header row.
   final List<(String, double)> headers;
@@ -881,7 +902,10 @@ class _StickyHeader extends StatelessWidget {
           child: ExcludeSemantics(
             child: Transform.translate(
               offset: Offset(0, shift),
-              child: SectionHeader(letter: headers[current].$1),
+              child: SectionHeader(
+                letter: headers[current].$1,
+                endInset: endInset,
+              ),
             ),
           ),
         );
