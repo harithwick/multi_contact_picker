@@ -31,13 +31,44 @@ String normalize(String input) {
 /// Keeps only the digits of [input].
 String digitsOf(String input) => input.replaceAll(RegExp(r'[^0-9]'), '');
 
-/// The A-Z section a name belongs to, or `#` for anything else.
+final _letter = RegExp(r'\p{L}', unicode: true);
+
+const _hangulInitials = [
+  'ㄱ', 'ㄱ', 'ㄴ', 'ㄷ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅂ', 'ㅅ', //
+  'ㅅ', 'ㅇ', 'ㅈ', 'ㅈ', 'ㅊ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ',
+];
+
+/// The index letter a name is filed under when the platform gives none.
+///
+/// Latin names go under A-Z with accents removed. Other alphabets, such as
+/// Cyrillic and Greek, go under their own capital letter, and Korean under
+/// its first consonant. Chinese and Japanese characters, digits and symbols
+/// go under `#`, because their index letter depends on the reading, which
+/// only the phone knows.
 String sectionOf(String name) {
-  final n = normalize(name.trim());
-  if (n.isEmpty) return '#';
-  final first = n[0].toUpperCase();
-  final code = first.codeUnitAt(0);
-  return code >= 65 && code <= 90 ? first : '#';
+  final trimmed = name.trim();
+  if (trimmed.isEmpty) return '#';
+  final n = normalize(trimmed);
+  final first = n.characters.first.toUpperCase();
+  final code = first.runes.first;
+  if (code >= 65 && code <= 90) return first;
+  if (code >= 0xAC00 && code <= 0xD7A3) {
+    return _hangulInitials[(code - 0xAC00) ~/ 588];
+  }
+  if (_isCjk(first) || !_letter.hasMatch(first)) return '#';
+  return first;
+}
+
+/// Orders index letters: A-Z, then other alphabets by code point, then `#`.
+int compareSections(String a, String b) {
+  int group(String s) {
+    if (s == '#') return 2;
+    final c = s.runes.first;
+    return c >= 65 && c <= 90 ? 0 : 1;
+  }
+
+  final byGroup = group(a) - group(b);
+  return byGroup != 0 ? byGroup : a.compareTo(b);
 }
 
 const _honorifics = {

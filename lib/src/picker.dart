@@ -6,6 +6,7 @@
 import 'dart:async';
 
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +33,32 @@ typedef ContactTileBuilder =
 
 /// Builds the view shown when contacts can't be read. [request] shows the
 /// system prompt again where allowed; [openSettings] opens the app's Settings.
+/// Builds a section letter row, such as "A". Used for the pinned letter too.
+typedef SectionHeaderBuilder =
+    Widget Function(BuildContext context, String letter);
+
+/// Builds the picture at the start of a row.
+typedef ContactAvatarBuilder =
+    Widget Function(BuildContext context, PickerContact contact);
+
+/// The line under a contact's name. [picked] is the selection for the
+/// contact, if it is selected. Return null for no second line.
+typedef ContactSubtitleBuilder =
+    String? Function(PickerContact contact, PickedContact? picked);
+
+/// Builds a chip for a picked contact. Call [remove] to deselect it.
+typedef SelectionChipBuilder =
+    Widget Function(
+      BuildContext context,
+      PickedContact picked,
+      VoidCallback remove,
+    );
+
+/// Builds the confirm button at the bottom. [onConfirm] is null while too few
+/// contacts are picked.
+typedef DoneButtonBuilder =
+    Widget Function(BuildContext context, int count, VoidCallback? onConfirm);
+
 typedef PermissionDeniedBuilder =
     Widget Function(
       BuildContext context,
@@ -76,6 +103,18 @@ class MultiContactPicker extends StatefulWidget {
     @Deprecated('Use permissionDeniedBuilder.') this.error,
     @Deprecated('Use strings.noContacts, or emptyBuilder.') this.emptyState,
     this.emptyBuilder,
+    this.theme,
+    this.showSectionHeaders,
+    this.pinnedHeaders = true,
+    this.showAvatars = true,
+    this.hapticFeedback = true,
+    this.confirmOnSingleSelect = true,
+    this.sectionHeaderBuilder,
+    this.avatarBuilder,
+    this.subtitleBuilder,
+    this.chipBuilder,
+    this.doneButtonBuilder,
+    this.onSelectionChanged,
   });
 
   /// Holds contacts and selection. One is created when null; the options
@@ -159,10 +198,58 @@ class MultiContactPicker extends StatefulWidget {
   /// Shown when there are no contacts, or none match the search.
   final Widget Function(BuildContext context, String query)? emptyBuilder;
 
+  /// Colours, text styles and avatar shape for this picker. When null they
+  /// come from a [MultiContactPickerTheme] in the app's theme, or from the
+  /// app's colours. Start from [MultiContactPickerTheme.material] or
+  /// [MultiContactPickerTheme.cupertino] and use `copyWith` to change a few.
+  final MultiContactPickerTheme? theme;
+
+  /// Shows a letter row at the start of each section. Follows
+  /// [showAlphabetIndex] when null.
+  final bool? showSectionHeaders;
+
+  /// Keeps the current section's letter pinned at the top while scrolling.
+  final bool pinnedHeaders;
+
+  /// Shows the photo or initials at the start of each row.
+  final bool showAvatars;
+
+  /// iOS: light taps when picking and on the A-Z index.
+  final bool hapticFeedback;
+
+  /// With [maxSelection] 1, picking a contact closes the picker straight
+  /// away. Set false to wait for the Done button.
+  final bool confirmOnSingleSelect;
+
+  /// Replaces the section letter rows and the pinned letter.
+  final SectionHeaderBuilder? sectionHeaderBuilder;
+
+  /// Replaces the photo or initials at the start of each default row.
+  final ContactAvatarBuilder? avatarBuilder;
+
+  /// Replaces the line under each name in the default row.
+  final ContactSubtitleBuilder? subtitleBuilder;
+
+  /// Replaces the chips for picked contacts.
+  final SelectionChipBuilder? chipBuilder;
+
+  /// Replaces the Done button at the bottom.
+  final DoneButtonBuilder? doneButtonBuilder;
+
+  /// Called whenever the selection changes.
+  final ValueChanged<List<PickedContact>>? onSelectionChanged;
+
   /// Opens the picker and returns the picked contacts, or null if the user
   /// closed it.
+  ///
+  /// [mode] chooses between this package's list and the phone's own contact
+  /// picker, which needs no contacts permission. See [ContactPickerMode].
+  /// The phone's picker ignores [presentation], [style], [strings] and the
+  /// builders, and contacts it returns that fail [require] or [filter] are
+  /// left out of the result.
   static Future<List<PickedContact>?> show(
     BuildContext context, {
+    ContactPickerMode mode = ContactPickerMode.inApp,
     PickerPresentation presentation = PickerPresentation.page,
     PickerStyle style = PickerStyle.adaptive,
     ContactsSource? source,
@@ -178,7 +265,44 @@ class MultiContactPicker extends StatefulWidget {
     MultiContactPickerStrings strings = const MultiContactPickerStrings(),
     ContactTileBuilder? tileBuilder,
     PermissionDeniedBuilder? permissionDeniedBuilder,
-  }) {
+    MultiContactPickerTheme? theme,
+    double? tileExtent,
+    bool showSelectAll = true,
+    bool? showSectionHeaders,
+    bool pinnedHeaders = true,
+    bool showAvatars = true,
+    bool hapticFeedback = true,
+    bool confirmOnSingleSelect = true,
+    SectionHeaderBuilder? sectionHeaderBuilder,
+    ContactAvatarBuilder? avatarBuilder,
+    ContactSubtitleBuilder? subtitleBuilder,
+    SelectionChipBuilder? chipBuilder,
+    DoneButtonBuilder? doneButtonBuilder,
+    Widget Function(BuildContext context, String query)? emptyBuilder,
+    ValueChanged<List<PickedContact>>? onSelectionChanged,
+  }) async {
+    if (mode != ContactPickerMode.inApp) {
+      final contacts = source ?? DeviceContactsSource();
+      final support = await contacts.systemPickerSupport();
+      final useSystem = switch (support) {
+        SystemPickerSupport.multiple => true,
+        SystemPickerSupport.single =>
+          mode == ContactPickerMode.system || maxSelection == 1,
+        SystemPickerSupport.unavailable => false,
+      };
+      if (useSystem) {
+        return pickWithSystemPicker(
+          source: contacts,
+          selectionMode: selectionMode,
+          require: require,
+          filter: filter,
+          maxSelection: support == SystemPickerSupport.single
+              ? 1
+              : maxSelection,
+        );
+      }
+      if (!context.mounted) return null;
+    }
     final picker = MultiContactPicker(
       source: source,
       style: style,
@@ -194,6 +318,21 @@ class MultiContactPicker extends StatefulWidget {
       strings: strings,
       tileBuilder: tileBuilder,
       permissionDeniedBuilder: permissionDeniedBuilder,
+      theme: theme,
+      tileExtent: tileExtent,
+      showSelectAll: showSelectAll,
+      showSectionHeaders: showSectionHeaders,
+      pinnedHeaders: pinnedHeaders,
+      showAvatars: showAvatars,
+      hapticFeedback: hapticFeedback,
+      confirmOnSingleSelect: confirmOnSingleSelect,
+      sectionHeaderBuilder: sectionHeaderBuilder,
+      avatarBuilder: avatarBuilder,
+      subtitleBuilder: subtitleBuilder,
+      chipBuilder: chipBuilder,
+      doneButtonBuilder: doneButtonBuilder,
+      emptyBuilder: emptyBuilder,
+      onSelectionChanged: onSelectionChanged,
     );
     if (style.isCupertino(context)) {
       final wide = MediaQuery.sizeOf(context).shortestSide >= 600;
@@ -235,6 +374,63 @@ class MultiContactPicker extends StatefulWidget {
               FractionallySizedBox(heightFactor: 0.92, child: picker),
         ),
     };
+  }
+
+  /// What the phone's own contact picker can do on this device. Use it to
+  /// decide whether [ContactPickerMode.system] picks one contact or several.
+  static Future<SystemPickerSupport> systemPickerSupport({
+    ContactsSource? source,
+  }) => (source ?? DeviceContactsSource()).systemPickerSupport();
+
+  /// Opens the phone's own contact picker straight away. It needs no
+  /// contacts permission. Returns null when the user cancels, or when no
+  /// contact they chose passes [require] and [filter].
+  ///
+  /// In [ContactSelectionMode.phone] and [ContactSelectionMode.email] each
+  /// result carries the value the user tapped, or the contact's first one
+  /// when the picker returned whole contacts.
+  static Future<List<PickedContact>?> pickWithSystemPicker({
+    ContactsSource? source,
+    ContactSelectionMode selectionMode = ContactSelectionMode.contact,
+    ContactRequirement require = ContactRequirement.none,
+    bool Function(PickerContact contact)? filter,
+    int? maxSelection,
+  }) async {
+    final contacts = source ?? DeviceContactsSource();
+    final picked = await contacts.pickWithSystemPicker(
+      mode: selectionMode,
+      multiple: maxSelection != 1,
+      limit: maxSelection ?? 0,
+    );
+    if (picked == null) return null;
+    final needs = switch (selectionMode) {
+      ContactSelectionMode.phone => ContactRequirement.phone,
+      ContactSelectionMode.email => ContactRequirement.email,
+      ContactSelectionMode.contact => require,
+    };
+    bool keep(PickerContact c) {
+      final ok = switch (needs) {
+        ContactRequirement.none => true,
+        ContactRequirement.phone => c.phones.isNotEmpty,
+        ContactRequirement.email => c.emails.isNotEmpty,
+        ContactRequirement.phoneOrEmail =>
+          c.phones.isNotEmpty || c.emails.isNotEmpty,
+      };
+      return ok && (filter?.call(c) ?? true);
+    }
+
+    final result = [
+      for (final c in picked.where(keep))
+        PickedContact(
+          c,
+          phone: c.phones.firstOrNull,
+          email: c.emails.firstOrNull,
+        ),
+    ];
+    if (maxSelection != null && result.length > maxSelection) {
+      result.removeRange(maxSelection, result.length);
+    }
+    return result.isEmpty ? null : result;
   }
 
   static Future<List<PickedContact>?> _dialog(
@@ -284,6 +480,9 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   bool _cupertino = false;
   late MultiContactPickerTheme _colors;
 
+  /// The selection last reported to [MultiContactPicker.onSelectionChanged].
+  List<PickedContact> _reported = const [];
+
   MultiContactPickerStrings get _s => widget.strings;
 
   @override
@@ -311,6 +510,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       _ownsController = true;
     }
     _controller.addListener(_changed);
+    _reported = _controller.selected;
     if (_controller.state == PickerLoadState.idle) _controller.load();
     _searchController.text = _controller.query;
   }
@@ -348,6 +548,14 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   }
 
   void _changed() {
+    final onChanged = widget.onSelectionChanged;
+    if (onChanged != null) {
+      final now = _controller.selected;
+      if (!listEquals(now, _reported)) {
+        _reported = now;
+        onChanged(now);
+      }
+    }
     if (mounted) setState(() {});
   }
 
@@ -403,6 +611,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
         if (_controller.maxSelection == 1 &&
             result == ToggleResult.selected &&
             _controller.minSelection <= 1 &&
+            widget.confirmOnSingleSelect &&
             widget.floatingActionButton == null) {
           // Single select: picking someone is the confirmation.
           _confirm();
@@ -411,12 +620,12 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   }
 
   void _selectionHaptic() {
-    if (_cupertino) HapticFeedback.selectionClick();
+    if (_cupertino && widget.hapticFeedback) HapticFeedback.selectionClick();
   }
 
   void _limitReached() {
     final message = _s.maxReached(_controller.maxSelection ?? 0);
-    if (_cupertino) {
+    if (_cupertino && widget.hapticFeedback) {
       HapticFeedback.heavyImpact();
     }
     _noticeTimer?.cancel();
@@ -439,21 +648,34 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     _rowsFor = visible;
     final rows = <Object>[];
     final letterRow = <String, int>{};
-    final withHeaders = widget.showAlphabetIndex && _controller.query.isEmpty;
+    final headers = _showHeaders;
+    final withSections =
+        (headers || widget.showAlphabetIndex) && _controller.query.isEmpty;
     String? current;
     for (final c in visible) {
-      if (withHeaders) {
+      if (withSections) {
         final section = _controller.sectionFor(c);
         if (section != current) {
           current = section;
+          // Without header rows the index jumps to the section's first
+          // contact.
           letterRow[section] = rows.length;
-          rows.add(section);
+          if (headers) rows.add(section);
         }
       }
       rows.add(c);
     }
     _rows = rows;
     _letterRow = letterRow;
+  }
+
+  bool get _showHeaders =>
+      widget.showSectionHeaders ?? widget.showAlphabetIndex;
+
+  Widget _sectionHeader(BuildContext context, String letter, double endInset) {
+    final custom = widget.sectionHeaderBuilder;
+    if (custom != null) return custom(context, letter);
+    return SectionHeader(letter: letter, endInset: endInset);
   }
 
   double get _textScale => MediaQuery.textScalerOf(context).scale(16) / 16;
@@ -481,6 +703,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   }
 
   String? _subtitleFor(PickerContact c) {
+    final custom = widget.subtitleBuilder;
+    if (custom != null) return custom(c, _controller.pickedFor(c.id));
     if (!c.hasName) {
       // The name line already shows this value: say what kind it is.
       final shown = [
@@ -551,6 +775,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       enabled: selected || _controller.canSelectMore,
       showSeparator: next is PickerContact,
       endInset: endInset,
+      showAvatar: widget.showAvatars,
+      avatar: widget.avatarBuilder?.call(context, c),
     );
   }
 
@@ -559,10 +785,9 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   @override
   Widget build(BuildContext context) {
     _cupertino = widget.style.isCupertino(context);
-    final colors = _colors = MultiContactPickerTheme.of(
-      context,
-      cupertino: _cupertino,
-    );
+    final colors = _colors =
+        widget.theme ??
+        MultiContactPickerTheme.of(context, cupertino: _cupertino);
     final compact = MediaQuery.sizeOf(context).height < 480;
     final ready = _controller.state == PickerLoadState.ready;
     final showDone =
@@ -632,7 +857,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
                   ),
                 ),
               ),
-              if (showDone) _doneBar(),
+              if (showDone) _doneBar(context),
             ],
           ),
         ),
@@ -678,8 +903,12 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     dense: dense,
   );
 
-  Widget _doneBar() {
+  Widget _doneBar(BuildContext context) {
     final count = _controller.selectedCount;
+    final custom = widget.doneButtonBuilder;
+    if (custom != null) {
+      return custom(context, count, _controller.canConfirm ? _confirm : null);
+    }
     return DoneBar(
       semanticsHint: _s.selectedCount(count),
       onPressed: _controller.canConfirm ? _confirm : null,
@@ -764,6 +993,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
               ? SelectionChips(
                   picked: _controller.selected,
                   onRemove: (p) => _controller.deselect(p.id),
+                  chipBuilder: widget.chipBuilder,
                 )
               : const SizedBox(width: double.infinity),
         ),
@@ -791,7 +1021,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     final rowExtent = _rowExtent;
     final headerExtent = _headerExtent;
     final letters = _letterRow.keys.toList();
-    final showIndex = letters.length > 1;
+    final showIndex = widget.showAlphabetIndex && letters.length > 1;
     final endInset = showIndex ? 24.0 : 0.0;
 
     final list = Scrollbar(
@@ -809,9 +1039,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             : rowExtent,
         itemBuilder: (context, index) {
           final row = _rows[index];
-          if (row is String) {
-            return SectionHeader(letter: row, endInset: endInset);
-          }
+          if (row is String) return _sectionHeader(context, row, endInset);
           return _tile(context, index, row as PickerContact, endInset);
         },
       ),
@@ -824,7 +1052,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       children: [
         Positioned.fill(child: list),
         // The current section's letter stays pinned at the top.
-        if (_letterRow.isNotEmpty)
+        if (_letterRow.isNotEmpty && _showHeaders && widget.pinnedHeaders)
           Positioned(
             left: 0,
             right: 0,
@@ -836,7 +1064,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
                 for (final e in _letterRow.entries) (e.key, _offsetOf(e.value)),
               ],
               extent: headerExtent,
-              endInset: endInset,
+              builder: (context, letter) =>
+                  _sectionHeader(context, letter, endInset),
             ),
           ),
         if (showIndex)
@@ -844,7 +1073,11 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             right: 0,
             top: 8,
             bottom: 8,
-            child: AlphabetIndex(letters: letters, onLetter: _jumpTo),
+            child: AlphabetIndex(
+              letters: letters,
+              onLetter: _jumpTo,
+              haptics: widget.hapticFeedback,
+            ),
           ),
       ],
     );
@@ -867,11 +1100,11 @@ class _StickyHeader extends StatelessWidget {
     required this.controller,
     required this.headers,
     required this.extent,
-    required this.endInset,
+    required this.builder,
   });
 
   final ScrollController controller;
-  final double endInset;
+  final SectionHeaderBuilder builder;
 
   /// Each section letter with the scroll offset of its header row.
   final List<(String, double)> headers;
@@ -902,10 +1135,7 @@ class _StickyHeader extends StatelessWidget {
           child: ExcludeSemantics(
             child: Transform.translate(
               offset: Offset(0, shift),
-              child: SectionHeader(
-                letter: headers[current].$1,
-                endInset: endInset,
-              ),
+              child: builder(context, headers[current].$1),
             ),
           ),
         );

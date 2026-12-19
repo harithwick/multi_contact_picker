@@ -358,9 +358,11 @@ class _Indexed {
   _Indexed(this.contact)
     : name = normalize(withoutHonorifics(contact.displayName)),
       nameWords = normalize(contact.displayName).split(RegExp(r'\s+')),
-      section = contact.hasName
-          ? sectionOf(withoutHonorifics(contact.displayName))
-          : '#',
+      section = !contact.hasName
+          ? '#'
+          : (contact.sectionLabel?.trim().isNotEmpty ?? false)
+          ? contact.sectionLabel!.trim()
+          : sectionOf(withoutHonorifics(contact.displayName)),
       emails = [for (final e in contact.emails) normalize(e.value)],
       phoneDigits = [for (final p in contact.phones) digitsOf(p.value)];
 
@@ -372,9 +374,18 @@ class _Indexed {
   final List<String> phoneDigits;
 
   static int compare(_Indexed a, _Indexed b) {
-    // Letters first, then "#".
+    // Contacts without a name go last, under "#".
     final aHash = a.section == '#', bHash = b.section == '#';
     if (aHash != bHash) return aHash ? 1 : -1;
+    // The phone's own order, for the user's language, when it gives one.
+    final aKey = a.contact.sortKey, bKey = b.contact.sortKey;
+    if (aKey != null && bKey != null) {
+      final byKey = aKey.compareTo(bKey);
+      if (byKey != 0) return byKey;
+    } else {
+      final bySection = compareSections(a.section, b.section);
+      if (bySection != 0) return bySection;
+    }
     final byName = a.name.compareTo(b.name);
     return byName != 0 ? byName : a.contact.id.compareTo(b.contact.id);
   }

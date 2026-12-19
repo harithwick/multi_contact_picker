@@ -20,7 +20,7 @@ class ContactAvatar extends StatelessWidget {
     required this.colors,
     this.thumbnail,
     this.backgroundColor,
-    this.radius = 20,
+    this.radius,
   });
 
   final PickerContact contact;
@@ -32,7 +32,8 @@ class ContactAvatar extends StatelessWidget {
   /// Overrides the colour picked from the name.
   final Color? backgroundColor;
 
-  final double radius;
+  /// Defaults to [MultiContactPickerTheme.avatarRadius], then 20.
+  final double? radius;
 
   /// The index into [MultiContactPickerTheme.avatarColors] for [name].
   static int colorIndex(String name, int count) {
@@ -56,12 +57,17 @@ class ContactAvatar extends StatelessWidget {
               ? Colors.white
               : Colors.black87);
     final initials = contact.initials;
+    final radius = this.radius ?? colors.avatarRadius ?? 20;
+    final corners = colors.avatarBorderRadius;
+    final decoration = corners == null
+        ? BoxDecoration(color: bg, shape: BoxShape.circle)
+        : BoxDecoration(color: bg, borderRadius: corners);
 
     final fallback = Container(
       width: radius * 2,
       height: radius * 2,
       alignment: Alignment.center,
-      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+      decoration: decoration,
       child: initials.isEmpty
           ? Icon(Icons.person, size: radius, color: fg)
           : Text(
@@ -84,10 +90,15 @@ class ContactAvatar extends StatelessWidget {
         builder: (context, snapshot) {
           final bytes = snapshot.data;
           if (bytes == null || bytes.isEmpty) return fallback;
-          return CircleAvatar(
-            radius: radius,
-            backgroundColor: bg,
-            backgroundImage: MemoryImage(bytes),
+          return Container(
+            width: radius * 2,
+            height: radius * 2,
+            decoration: decoration.copyWith(
+              image: DecorationImage(
+                image: MemoryImage(bytes),
+                fit: BoxFit.cover,
+              ),
+            ),
           );
         },
       ),

@@ -197,43 +197,67 @@ enum PermissionStatusMessage: Int, CaseIterable {
   case restricted = 4
 }
 
+/// Whether the phone's own contact picker can be used without permission.
+enum SystemPickerSupportMessage: Int, CaseIterable {
+  /// It can return several contacts (iOS, Android 17 and later).
+  case multiple = 0
+  /// It returns one contact at a time (Android 16 and older).
+  case single = 1
+  /// There is no system picker.
+  case unavailable = 2
+}
+
+/// What the system picker asks the user to choose.
+enum SystemPickerFieldMessage: Int, CaseIterable {
+  case contact = 0
+  case phone = 1
+  case email = 2
+}
+
 /// Generated class from Pigeon that represents data sent in messages.
 struct LabeledValueMessage: Hashable, CustomStringConvertible {
   var value: String
   var label: String? = nil
+  /// Phones only: the number in E.164 form (+61412345678), when the platform
+  /// knows it.
+  var normalized: String? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
   static func fromList(_ pigeonVar_list: [Any?]) -> LabeledValueMessage? {
     let value = pigeonVar_list[0] as! String
     let label: String? = nilOrValue(pigeonVar_list[1])
+    let normalized: String? = nilOrValue(pigeonVar_list[2])
 
     return LabeledValueMessage(
       value: value,
-      label: label
+      label: label,
+      normalized: normalized
     )
   }
   func toList() -> [Any?] {
     return [
       value,
       label,
+      normalized,
     ]
   }
   static func == (lhs: LabeledValueMessage, rhs: LabeledValueMessage) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.value, rhs.value) && MessagesPigeonInternal.deepEquals(lhs.label, rhs.label)
+    return MessagesPigeonInternal.deepEquals(lhs.value, rhs.value) && MessagesPigeonInternal.deepEquals(lhs.label, rhs.label) && MessagesPigeonInternal.deepEquals(lhs.normalized, rhs.normalized)
   }
 
   func hash(into hasher: inout Hasher) {
     hasher.combine("LabeledValueMessage")
     MessagesPigeonInternal.deepHash(value: value, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: label, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: normalized, hasher: &hasher)
   }
 
   public var description: String {
-    return "LabeledValueMessage(value: \(String(describing: value)), label: \(String(describing: label)))"
+    return "LabeledValueMessage(value: \(String(describing: value)), label: \(String(describing: label)), normalized: \(String(describing: normalized)))"
   }
 }
 
@@ -247,6 +271,11 @@ struct ContactMessage: Hashable, CustomStringConvertible {
   var phones: [LabeledValueMessage]
   var emails: [LabeledValueMessage]
   var hasThumbnail: Bool
+  /// The index letter the phone's own Contacts app uses for this contact,
+  /// such as "A", "Б" or "あ".
+  var sectionLabel: String? = nil
+  /// Sorts contacts in the phone's own order for the user's language.
+  var sortKey: String? = nil
 
 
   // swift-format-ignore: AlwaysUseLowerCamelCase
@@ -259,6 +288,8 @@ struct ContactMessage: Hashable, CustomStringConvertible {
     let phones = pigeonVar_list[5] as! [LabeledValueMessage]
     let emails = pigeonVar_list[6] as! [LabeledValueMessage]
     let hasThumbnail = pigeonVar_list[7] as! Bool
+    let sectionLabel: String? = nilOrValue(pigeonVar_list[8])
+    let sortKey: String? = nilOrValue(pigeonVar_list[9])
 
     return ContactMessage(
       id: id,
@@ -268,7 +299,9 @@ struct ContactMessage: Hashable, CustomStringConvertible {
       organization: organization,
       phones: phones,
       emails: emails,
-      hasThumbnail: hasThumbnail
+      hasThumbnail: hasThumbnail,
+      sectionLabel: sectionLabel,
+      sortKey: sortKey
     )
   }
   func toList() -> [Any?] {
@@ -281,13 +314,15 @@ struct ContactMessage: Hashable, CustomStringConvertible {
       phones,
       emails,
       hasThumbnail,
+      sectionLabel,
+      sortKey,
     ]
   }
   static func == (lhs: ContactMessage, rhs: ContactMessage) -> Bool {
     if Swift.type(of: lhs) != Swift.type(of: rhs) {
       return false
     }
-    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.displayName, rhs.displayName) && MessagesPigeonInternal.deepEquals(lhs.givenName, rhs.givenName) && MessagesPigeonInternal.deepEquals(lhs.familyName, rhs.familyName) && MessagesPigeonInternal.deepEquals(lhs.organization, rhs.organization) && MessagesPigeonInternal.deepEquals(lhs.phones, rhs.phones) && MessagesPigeonInternal.deepEquals(lhs.emails, rhs.emails) && MessagesPigeonInternal.deepEquals(lhs.hasThumbnail, rhs.hasThumbnail)
+    return MessagesPigeonInternal.deepEquals(lhs.id, rhs.id) && MessagesPigeonInternal.deepEquals(lhs.displayName, rhs.displayName) && MessagesPigeonInternal.deepEquals(lhs.givenName, rhs.givenName) && MessagesPigeonInternal.deepEquals(lhs.familyName, rhs.familyName) && MessagesPigeonInternal.deepEquals(lhs.organization, rhs.organization) && MessagesPigeonInternal.deepEquals(lhs.phones, rhs.phones) && MessagesPigeonInternal.deepEquals(lhs.emails, rhs.emails) && MessagesPigeonInternal.deepEquals(lhs.hasThumbnail, rhs.hasThumbnail) && MessagesPigeonInternal.deepEquals(lhs.sectionLabel, rhs.sectionLabel) && MessagesPigeonInternal.deepEquals(lhs.sortKey, rhs.sortKey)
   }
 
   func hash(into hasher: inout Hasher) {
@@ -300,10 +335,12 @@ struct ContactMessage: Hashable, CustomStringConvertible {
     MessagesPigeonInternal.deepHash(value: phones, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: emails, hasher: &hasher)
     MessagesPigeonInternal.deepHash(value: hasThumbnail, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: sectionLabel, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: sortKey, hasher: &hasher)
   }
 
   public var description: String {
-    return "ContactMessage(id: \(String(describing: id)), displayName: \(String(describing: displayName)), givenName: \(String(describing: givenName)), familyName: \(String(describing: familyName)), organization: \(String(describing: organization)), phones: \(String(describing: phones)), emails: \(String(describing: emails)), hasThumbnail: \(String(describing: hasThumbnail)))"
+    return "ContactMessage(id: \(String(describing: id)), displayName: \(String(describing: displayName)), givenName: \(String(describing: givenName)), familyName: \(String(describing: familyName)), organization: \(String(describing: organization)), phones: \(String(describing: phones)), emails: \(String(describing: emails)), hasThumbnail: \(String(describing: hasThumbnail)), sectionLabel: \(String(describing: sectionLabel)), sortKey: \(String(describing: sortKey)))"
   }
 }
 
@@ -317,8 +354,20 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       }
       return nil
     case 130:
-      return LabeledValueMessage.fromList(self.readValue() as! [Any?])
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return SystemPickerSupportMessage(rawValue: enumResultAsInt)
+      }
+      return nil
     case 131:
+      let enumResultAsInt: Int? = nilOrValue(self.readValue() as! Int?)
+      if let enumResultAsInt = enumResultAsInt {
+        return SystemPickerFieldMessage(rawValue: enumResultAsInt)
+      }
+      return nil
+    case 132:
+      return LabeledValueMessage.fromList(self.readValue() as! [Any?])
+    case 133:
       return ContactMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
@@ -331,11 +380,17 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
     if let value = value as? PermissionStatusMessage {
       super.writeByte(129)
       super.writeValue(value.rawValue)
-    } else if let value = value as? LabeledValueMessage {
+    } else if let value = value as? SystemPickerSupportMessage {
       super.writeByte(130)
+      super.writeValue(value.rawValue)
+    } else if let value = value as? SystemPickerFieldMessage {
+      super.writeByte(131)
+      super.writeValue(value.rawValue)
+    } else if let value = value as? LabeledValueMessage {
+      super.writeByte(132)
       super.writeValue(value.toList())
     } else if let value = value as? ContactMessage {
-      super.writeByte(131)
+      super.writeByte(133)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -370,6 +425,14 @@ protocol ContactsHostApi {
   /// iOS 18+: shows the system picker that lets the user share more contacts
   /// with the app when access is limited. Returns false where unsupported.
   func presentLimitedAccessPicker() async throws -> Bool
+  /// Whether the phone's own picker is there and how many it can return.
+  func systemPickerSupport() throws -> SystemPickerSupportMessage
+  /// Opens the phone's own contact picker. It needs no contacts permission.
+  /// Returns null when the user cancels.
+  func pickWithSystemPicker(field: SystemPickerFieldMessage, multiple: Bool, limit: Int64) async throws -> [ContactMessage]?
+  /// The device's region as an ISO 3166 code such as "AU", used to put local
+  /// phone numbers in international form.
+  func deviceRegion() throws -> String?
 }
 
 /// Generated setup class from Pigeon to handle messages through the `binaryMessenger`.
@@ -469,6 +532,56 @@ class ContactsHostApiSetup {
       }
     } else {
       presentLimitedAccessPickerChannel.setMessageHandler(nil)
+    }
+    /// Whether the phone's own picker is there and how many it can return.
+    let systemPickerSupportChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.systemPickerSupport\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      systemPickerSupportChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.systemPickerSupport()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      systemPickerSupportChannel.setMessageHandler(nil)
+    }
+    /// Opens the phone's own contact picker. It needs no contacts permission.
+    /// Returns null when the user cancels.
+    let pickWithSystemPickerChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.pickWithSystemPicker\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      pickWithSystemPickerChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let fieldArg = args[0] as! SystemPickerFieldMessage
+        let multipleArg = args[1] as! Bool
+        let limitArg = args[2] as! Int64
+        Task { @MainActor in
+          do {
+            let result = try await api.pickWithSystemPicker(field: fieldArg, multiple: multipleArg, limit: limitArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      pickWithSystemPickerChannel.setMessageHandler(nil)
+    }
+    /// The device's region as an ISO 3166 code such as "AU", used to put local
+    /// phone numbers in international form.
+    let deviceRegionChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.deviceRegion\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      deviceRegionChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.deviceRegion()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      deviceRegionChannel.setMessageHandler(nil)
     }
   }
 }

@@ -4,6 +4,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -57,6 +58,11 @@ class MultiContactPickerTheme extends ThemeExtension<MultiContactPickerTheme> {
     required this.toastAction,
     required this.avatarInk,
     required this.avatarColors,
+    this.nameStyle,
+    this.subtitleStyle,
+    this.sectionStyle,
+    this.avatarRadius,
+    this.avatarBorderRadius,
   });
 
   /// The Material 3 colours, taken from [scheme].
@@ -233,6 +239,22 @@ class MultiContactPickerTheme extends ThemeExtension<MultiContactPickerTheme> {
   /// Avatar backgrounds. Each contact gets one from a hash of its name.
   final List<Color> avatarColors;
 
+  /// Merged over the default style of each contact's name.
+  final TextStyle? nameStyle;
+
+  /// Merged over the default style of the line under the name.
+  final TextStyle? subtitleStyle;
+
+  /// Merged over the default style of the section letters.
+  final TextStyle? sectionStyle;
+
+  /// The avatar's radius. 20 by default.
+  final double? avatarRadius;
+
+  /// Rounds the avatar's corners instead of making it a circle, such as
+  /// `BorderRadius.circular(8)` for rounded squares.
+  final BorderRadius? avatarBorderRadius;
+
   @override
   MultiContactPickerTheme copyWith({
     Color? accent,
@@ -253,6 +275,11 @@ class MultiContactPickerTheme extends ThemeExtension<MultiContactPickerTheme> {
     Color? toastAction,
     Color? avatarInk,
     List<Color>? avatarColors,
+    TextStyle? nameStyle,
+    TextStyle? subtitleStyle,
+    TextStyle? sectionStyle,
+    double? avatarRadius,
+    BorderRadius? avatarBorderRadius,
   }) {
     return MultiContactPickerTheme(
       accent: accent ?? this.accent,
@@ -273,6 +300,11 @@ class MultiContactPickerTheme extends ThemeExtension<MultiContactPickerTheme> {
       toastAction: toastAction ?? this.toastAction,
       avatarInk: avatarInk ?? this.avatarInk,
       avatarColors: avatarColors ?? this.avatarColors,
+      nameStyle: nameStyle ?? this.nameStyle,
+      subtitleStyle: subtitleStyle ?? this.subtitleStyle,
+      sectionStyle: sectionStyle ?? this.sectionStyle,
+      avatarRadius: avatarRadius ?? this.avatarRadius,
+      avatarBorderRadius: avatarBorderRadius ?? this.avatarBorderRadius,
     );
   }
 
@@ -299,6 +331,15 @@ class MultiContactPickerTheme extends ThemeExtension<MultiContactPickerTheme> {
       toastAction: c(toastAction, other.toastAction),
       avatarInk: c(avatarInk, other.avatarInk),
       avatarColors: t < 0.5 ? avatarColors : other.avatarColors,
+      nameStyle: TextStyle.lerp(nameStyle, other.nameStyle, t),
+      subtitleStyle: TextStyle.lerp(subtitleStyle, other.subtitleStyle, t),
+      sectionStyle: TextStyle.lerp(sectionStyle, other.sectionStyle, t),
+      avatarRadius: lerpDouble(avatarRadius, other.avatarRadius, t),
+      avatarBorderRadius: BorderRadius.lerp(
+        avatarBorderRadius,
+        other.avatarBorderRadius,
+        t,
+      ),
     );
   }
 

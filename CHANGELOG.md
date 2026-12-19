@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.2.0
+
+**New**
+- No-permission mode: `mode: ContactPickerMode.system` or `systemPreferred` opens the phone's own contact picker, which needs no contacts permission. It picks several contacts on iOS and Android 17, and one on older Android. `MultiContactPicker.pickWithSystemPicker()` and `systemPickerSupport()` are there for direct use.
+- Index letters and order now come from the phone, so Chinese, Japanese, Korean and Cyrillic names sit under the same letters as in the Contacts app. Without platform letters, Cyrillic, Greek and Korean names get their own sections instead of `#`.
+- `ContactValue.e164`: each phone number in international form, next to the number as saved. `toE164()` is exported for your own numbers.
+- Customisation: `theme`, `sectionHeaderBuilder`, `avatarBuilder`, `subtitleBuilder`, `chipBuilder`, `doneButtonBuilder`, `onSelectionChanged`, `showSectionHeaders`, `pinnedHeaders`, `showAvatars`, `hapticFeedback` and `confirmOnSingleSelect`. `show()` takes them too, plus `tileExtent`, `showSelectAll` and `emptyBuilder`.
+- `MultiContactPickerTheme` gains `nameStyle`, `subtitleStyle`, `sectionStyle`, `avatarRadius` and `avatarBorderRadius`.
+- `PickerContact.sectionLabel` and `sortKey`.
+- `FakeContactsSource` simulates the system picker and has `international()` sample names.
+
+**Changed**
+- The Android plugin compiles against SDK 37 for the Android 17 contact picker. Your app's own `compileSdk` doesn't need to change.
+
 ## 2.1.0
 
 A rewrite. See "Migrating from 1.x" in the README.

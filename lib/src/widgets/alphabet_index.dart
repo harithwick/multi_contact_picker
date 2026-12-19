@@ -13,10 +13,14 @@ class AlphabetIndex extends StatefulWidget {
     super.key,
     required this.letters,
     required this.onLetter,
+    this.haptics = true,
   });
 
   final List<String> letters;
   final ValueChanged<String> onLetter;
+
+  /// iOS: a light tick as the finger crosses each letter.
+  final bool haptics;
 
   @override
   State<AlphabetIndex> createState() => _AlphabetIndexState();
@@ -37,7 +41,7 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
     final letter = letters[i];
     if (letter != _active) {
       setState(() => _active = letter);
-      HapticFeedback.selectionClick();
+      if (widget.haptics) HapticFeedback.selectionClick();
       widget.onLetter(letter);
     }
   }

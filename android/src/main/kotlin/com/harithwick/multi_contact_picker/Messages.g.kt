@@ -219,23 +219,63 @@ enum class PermissionStatusMessage(val raw: Int) {
   }
 }
 
+/** Whether the phone's own contact picker can be used without permission. */
+enum class SystemPickerSupportMessage(val raw: Int) {
+  /** It can return several contacts (iOS, Android 17 and later). */
+  MULTIPLE(0),
+  /** It returns one contact at a time (Android 16 and older). */
+  SINGLE(1),
+  /** There is no system picker. */
+  UNAVAILABLE(2);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): SystemPickerSupportMessage? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
+/** What the system picker asks the user to choose. */
+enum class SystemPickerFieldMessage(val raw: Int) {
+  CONTACT(0),
+  PHONE(1),
+  EMAIL(2);
+
+  companion object {
+    private val pigeonValues = values()
+
+    fun ofRaw(raw: Int): SystemPickerFieldMessage? {
+      return pigeonValues.getOrNull(raw)
+    }
+  }
+}
+
 /** Generated class from Pigeon that represents data sent in messages. */
 data class LabeledValueMessage (
   val value: String,
-  val label: String? = null
+  val label: String? = null,
+  /**
+   * Phones only: the number in E.164 form (+61412345678), when the platform
+   * knows it.
+   */
+  val normalized: String? = null
 )
  {
   companion object {
     fun fromList(pigeonVar_list: List<Any?>): LabeledValueMessage {
       val value = pigeonVar_list[0] as String
       val label = pigeonVar_list[1] as String?
-      return LabeledValueMessage(value, label)
+      val normalized = pigeonVar_list[2] as String?
+      return LabeledValueMessage(value, label, normalized)
     }
   }
   fun toList(): List<Any?> {
     return listOf(
       value,
       label,
+      normalized,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -246,17 +286,18 @@ data class LabeledValueMessage (
       return true
     }
     val other = other as LabeledValueMessage
-    return MessagesPigeonUtils.deepEquals(this.value, other.value) && MessagesPigeonUtils.deepEquals(this.label, other.label)
+    return MessagesPigeonUtils.deepEquals(this.value, other.value) && MessagesPigeonUtils.deepEquals(this.label, other.label) && MessagesPigeonUtils.deepEquals(this.normalized, other.normalized)
   }
 
   override fun hashCode(): Int {
     var result = javaClass.hashCode()
     result = 31 * result + MessagesPigeonUtils.deepHash(this.value)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.label)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.normalized)
     return result
   }
   override fun toString(): String {
-    return "LabeledValueMessage(value=$value, label=$label)"
+    return "LabeledValueMessage(value=$value, label=$label, normalized=$normalized)"
   }
 }
 
@@ -269,7 +310,14 @@ data class ContactMessage (
   val organization: String? = null,
   val phones: List<LabeledValueMessage>,
   val emails: List<LabeledValueMessage>,
-  val hasThumbnail: Boolean
+  val hasThumbnail: Boolean,
+  /**
+   * The index letter the phone's own Contacts app uses for this contact,
+   * such as "A", "Б" or "あ".
+   */
+  val sectionLabel: String? = null,
+  /** Sorts contacts in the phone's own order for the user's language. */
+  val sortKey: String? = null
 )
  {
   companion object {
@@ -282,7 +330,9 @@ data class ContactMessage (
       val phones = pigeonVar_list[5] as List<LabeledValueMessage>
       val emails = pigeonVar_list[6] as List<LabeledValueMessage>
       val hasThumbnail = pigeonVar_list[7] as Boolean
-      return ContactMessage(id, displayName, givenName, familyName, organization, phones, emails, hasThumbnail)
+      val sectionLabel = pigeonVar_list[8] as String?
+      val sortKey = pigeonVar_list[9] as String?
+      return ContactMessage(id, displayName, givenName, familyName, organization, phones, emails, hasThumbnail, sectionLabel, sortKey)
     }
   }
   fun toList(): List<Any?> {
@@ -295,6 +345,8 @@ data class ContactMessage (
       phones,
       emails,
       hasThumbnail,
+      sectionLabel,
+      sortKey,
     )
   }
   override fun equals(other: Any?): Boolean {
@@ -305,7 +357,7 @@ data class ContactMessage (
       return true
     }
     val other = other as ContactMessage
-    return MessagesPigeonUtils.deepEquals(this.id, other.id) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.givenName, other.givenName) && MessagesPigeonUtils.deepEquals(this.familyName, other.familyName) && MessagesPigeonUtils.deepEquals(this.organization, other.organization) && MessagesPigeonUtils.deepEquals(this.phones, other.phones) && MessagesPigeonUtils.deepEquals(this.emails, other.emails) && MessagesPigeonUtils.deepEquals(this.hasThumbnail, other.hasThumbnail)
+    return MessagesPigeonUtils.deepEquals(this.id, other.id) && MessagesPigeonUtils.deepEquals(this.displayName, other.displayName) && MessagesPigeonUtils.deepEquals(this.givenName, other.givenName) && MessagesPigeonUtils.deepEquals(this.familyName, other.familyName) && MessagesPigeonUtils.deepEquals(this.organization, other.organization) && MessagesPigeonUtils.deepEquals(this.phones, other.phones) && MessagesPigeonUtils.deepEquals(this.emails, other.emails) && MessagesPigeonUtils.deepEquals(this.hasThumbnail, other.hasThumbnail) && MessagesPigeonUtils.deepEquals(this.sectionLabel, other.sectionLabel) && MessagesPigeonUtils.deepEquals(this.sortKey, other.sortKey)
   }
 
   override fun hashCode(): Int {
@@ -318,10 +370,12 @@ data class ContactMessage (
     result = 31 * result + MessagesPigeonUtils.deepHash(this.phones)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.emails)
     result = 31 * result + MessagesPigeonUtils.deepHash(this.hasThumbnail)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.sectionLabel)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.sortKey)
     return result
   }
   override fun toString(): String {
-    return "ContactMessage(id=$id, displayName=$displayName, givenName=$givenName, familyName=$familyName, organization=$organization, phones=$phones, emails=$emails, hasThumbnail=$hasThumbnail)"
+    return "ContactMessage(id=$id, displayName=$displayName, givenName=$givenName, familyName=$familyName, organization=$organization, phones=$phones, emails=$emails, hasThumbnail=$hasThumbnail, sectionLabel=$sectionLabel, sortKey=$sortKey)"
   }
 }
 private open class MessagesPigeonCodec : StandardMessageCodec() {
@@ -333,11 +387,21 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         }
       }
       130.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          SystemPickerSupportMessage.ofRaw(it.toInt())
+        }
+      }
+      131.toByte() -> {
+        (readValue(buffer) as Long?)?.let {
+          SystemPickerFieldMessage.ofRaw(it.toInt())
+        }
+      }
+      132.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           LabeledValueMessage.fromList(it)
         }
       }
-      131.toByte() -> {
+      133.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let {
           ContactMessage.fromList(it)
         }
@@ -351,12 +415,20 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(129)
         writeValue(stream, value.raw.toLong())
       }
-      is LabeledValueMessage -> {
+      is SystemPickerSupportMessage -> {
         stream.write(130)
+        writeValue(stream, value.raw.toLong())
+      }
+      is SystemPickerFieldMessage -> {
+        stream.write(131)
+        writeValue(stream, value.raw.toLong())
+      }
+      is LabeledValueMessage -> {
+        stream.write(132)
         writeValue(stream, value.toList())
       }
       is ContactMessage -> {
-        stream.write(131)
+        stream.write(133)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -379,6 +451,18 @@ interface ContactsHostApi {
    * with the app when access is limited. Returns false where unsupported.
    */
   suspend fun presentLimitedAccessPicker(): Boolean
+  /** Whether the phone's own picker is there and how many it can return. */
+  fun systemPickerSupport(): SystemPickerSupportMessage
+  /**
+   * Opens the phone's own contact picker. It needs no contacts permission.
+   * Returns null when the user cancels.
+   */
+  suspend fun pickWithSystemPicker(field: SystemPickerFieldMessage, multiple: Boolean, limit: Long): List<ContactMessage>?
+  /**
+   * The device's region as an ISO 3166 code such as "AU", used to put local
+   * phone numbers in international form.
+   */
+  fun deviceRegion(): String?
 
   companion object {
     /** The codec used by ContactsHostApi. */
@@ -484,6 +568,57 @@ interface ContactsHostApi {
               }
               reply.reply(wrapped)
             }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.systemPickerSupport$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.systemPickerSupport())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.pickWithSystemPicker$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val fieldArg = args[0] as SystemPickerFieldMessage
+            val multipleArg = args[1] as Boolean
+            val limitArg = args[2] as Long
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.pickWithSystemPicker(fieldArg, multipleArg, limitArg))
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.deviceRegion$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.deviceRegion())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
           }
         } else {
           channel.setMessageHandler(null)

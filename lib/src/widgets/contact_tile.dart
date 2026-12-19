@@ -26,6 +26,8 @@ class ContactTile extends StatelessWidget {
     this.enabled = true,
     this.showSeparator = true,
     this.endInset = 0,
+    this.avatar,
+    this.showAvatar = true,
   });
 
   final PickerContact contact;
@@ -46,6 +48,12 @@ class ContactTile extends StatelessWidget {
   /// background still runs to the edge.
   final double endInset;
 
+  /// Replaces the default photo or initials.
+  final Widget? avatar;
+
+  /// False hides the avatar.
+  final bool showAvatar;
+
   static const _disabledOpacity = 0.38;
 
   @override
@@ -55,15 +63,19 @@ class ContactTile extends StatelessWidget {
     final text = PickerText.of(context);
     final cupertino = scope.cupertino;
 
-    final avatar = Opacity(
-      opacity: enabled ? 1 : _disabledOpacity,
-      child: ContactAvatar(
-        contact: contact,
-        colors: colors,
-        thumbnail: thumbnail,
-        backgroundColor: avatarColor,
-      ),
-    );
+    final avatar = showAvatar
+        ? Opacity(
+            opacity: enabled ? 1 : _disabledOpacity,
+            child:
+                this.avatar ??
+                ContactAvatar(
+                  contact: contact,
+                  colors: colors,
+                  thumbnail: thumbnail,
+                  backgroundColor: avatarColor,
+                ),
+          )
+        : null;
 
     final labels = Column(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -75,9 +87,9 @@ class ContactTile extends StatelessWidget {
             contact.displayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: (cupertino ? text.iosBody : text.mdBodyLarge).copyWith(
-              color: colors.ink,
-            ),
+            style: (cupertino ? text.iosBody : text.mdBodyLarge)
+                .copyWith(color: colors.ink)
+                .merge(colors.nameStyle),
           ),
         ),
         if (subtitle != null)
@@ -85,9 +97,9 @@ class ContactTile extends StatelessWidget {
             subtitle!,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: (cupertino ? text.iosSubhead : text.mdBodyMedium).copyWith(
-              color: colors.inkMuted,
-            ),
+            style: (cupertino ? text.iosSubhead : text.mdBodyMedium)
+                .copyWith(color: colors.inkMuted)
+                .merge(colors.subtitleStyle),
           ),
       ],
     );
@@ -111,8 +123,7 @@ class ContactTile extends StatelessWidget {
             padding: EdgeInsetsDirectional.only(start: 16, end: 4 + endInset),
             child: Row(
               children: [
-                avatar,
-                const SizedBox(width: 16),
+                if (avatar != null) ...[avatar, const SizedBox(width: 16)],
                 Expanded(child: labels),
                 const SizedBox(width: 8),
                 Checkbox(
@@ -158,7 +169,7 @@ class _CupertinoRow extends StatefulWidget {
   final VoidCallback onTap;
   final bool showSeparator;
   final double endInset;
-  final Widget avatar;
+  final Widget? avatar;
   final Widget labels;
 
   @override
@@ -190,8 +201,10 @@ class _CupertinoRowState extends State<_CupertinoRow> {
             children: [
               CheckCircle(selected: widget.selected),
               const SizedBox(width: 12),
-              widget.avatar,
-              const SizedBox(width: 12),
+              if (widget.avatar != null) ...[
+                widget.avatar!,
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: DecoratedBox(
                   position: DecorationPosition.foreground,
