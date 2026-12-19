@@ -22,7 +22,10 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Reads the device address book for the multi contact picker. Read-only. */
+/**
+ * Reads the device address book for the multi contact picker. It never
+ * writes: new contacts are saved by the phone's own Contacts app.
+ */
 class MultiContactPickerPlugin :
     FlutterPlugin,
     ActivityAware,
@@ -35,6 +38,7 @@ class MultiContactPickerPlugin :
     private var pendingPermission: CompletableDeferred<PermissionStatusMessage>? = null
     private var pendingPick: CompletableDeferred<List<ContactMessage>?>? = null
     private var pendingPickField = SystemPickerFieldMessage.CONTACT
+    private var pendingCreate: CompletableDeferred<ContactMessage?>? = null
 
     // FlutterPlugin
 
@@ -238,6 +242,10 @@ class MultiContactPickerPlugin :
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode == CREATE_REQUEST_CODE) {
+            onCreateResult(resultCode, data)
+            return true
+        }
         if (requestCode != PICK_REQUEST_CODE) return false
         val deferred = pendingPick ?: return true
         pendingPick = null
@@ -266,6 +274,82 @@ class MultiContactPickerPlugin :
         return true
     }
 
+    // The phone's own new-contact screen. The Contacts app saves the contact,
+    // so the plugin needs no WRITE_CONTACTS permission.
+
+    private fun insertIntent(prefill: NewContactMessage? = null) =
+        Intent(ContactsContract.Intents.Insert.ACTION).apply {
+            type = ContactsContract.RawContacts.CONTENT_TYPE
+            // Return to the app after saving instead of showing the contact.
+            putExtra(EXTRA_FINISH_ON_SAVE, true)
+            prefill?.name?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.NAME, it)
+            }
+            prefill?.phone?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.PHONE, it)
+            }
+            prefill?.email?.takeIf { it.isNotBlank() }?.let {
+                putExtra(ContactsContract.Intents.Insert.EMAIL, it)
+            }
+        }
+
+    override fun canCreateContact(): Boolean {
+        val ctx = context ?: return false
+        return insertIntent().resolveActivity(ctx.packageManager) != null
+    }
+
+    override suspend fun createContact(prefill: NewContactMessage): ContactMessage? {
+        val act = activity
+            ?: throw FlutterError("no_activity", "The new-contact screen needs a foreground activity.")
+        pendingCreate?.let { return it.await() }
+        val deferred = CompletableDeferred<ContactMessage?>()
+        pendingCreate = deferred
+        try {
+            act.startActivityForResult(insertIntent(prefill), CREATE_REQUEST_CODE)
+        } catch (e: Exception) {
+            pendingCreate = null
+            throw FlutterError("no_contacts_app", "No app can create contacts: ${e.message}")
+        }
+        return deferred.await()
+    }
+
+    private fun onCreateResult(resultCode: Int, data: Intent?) {
+        val deferred = pendingCreate ?: return
+        pendingCreate = null
+        val uri = data?.data
+        // Some Contacts apps report a cancel even after saving. The picker
+        // reloads after every return, so a missed contact still shows up.
+        if (resultCode != Activity.RESULT_OK || uri == null || !isGranted()) {
+            deferred.complete(null)
+            return
+        }
+        val resolver = requireContext().contentResolver
+        val region = deviceRegion()
+        Thread {
+            val result = try {
+                contactIdFor(resolver, uri)?.let {
+                    ContactsReader(resolver, region).readAll(contactId = it).firstOrNull()
+                }
+            } catch (e: Exception) {
+                null
+            }
+            deferred.complete(result)
+        }.start()
+    }
+
+    /** The aggregate contact id behind a raw contact or contact URI. */
+    private fun contactIdFor(resolver: ContentResolver, uri: Uri): Long? {
+        val column = if (uri.pathSegments.firstOrNull() == "raw_contacts") {
+            ContactsContract.RawContacts.CONTACT_ID
+        } else {
+            ContactsContract.Contacts._ID
+        }
+        resolver.query(uri, arrayOf(column), null, null, null)?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) return c.getLong(0)
+        }
+        return null
+    }
+
     override fun deviceRegion(): String? {
         val ctx = context
         val telephony = ctx?.getSystemService(Context.TELEPHONY_SERVICE) as? TelephonyManager
@@ -291,6 +375,8 @@ class MultiContactPickerPlugin :
     private companion object {
         const val REQUEST_CODE = 0x4D43 // "MC"
         const val PICK_REQUEST_CODE = 0x4D44
+        const val CREATE_REQUEST_CODE = 0x4D45
+        const val EXTRA_FINISH_ON_SAVE = "finishActivityOnSaveCompleted"
         const val ANDROID_17 = 37
         const val PREFS = "multi_contact_picker"
         const val KEY_ASKED = "contacts_permission_requested"
@@ -317,8 +403,10 @@ internal class ContactsReader(
         val emails = mutableListOf<LabeledValueMessage>()
     }
 
-    fun readAll(): List<ContactMessage> {
+    /** Every contact, or only [contactId] when given. */
+    fun readAll(contactId: Long? = null): List<ContactMessage> {
         val contacts = LinkedHashMap<Long, Builder>()
+        val one = contactId?.let { arrayOf(it.toString()) }
         resolver.query(
             ContactsContract.Contacts.CONTENT_URI,
             arrayOf(
@@ -328,8 +416,8 @@ internal class ContactsReader(
                 PHONEBOOK_LABEL,
                 PHONEBOOK_BUCKET,
             ),
-            null,
-            null,
+            one?.let { "${ContactsContract.Contacts._ID} = ?" },
+            one,
             // The order the phone's own Contacts app uses for this language.
             ContactsContract.Contacts.SORT_KEY_PRIMARY,
         )?.use { c ->
@@ -360,13 +448,14 @@ internal class ContactsReader(
                 ContactsContract.Data.DATA3,
                 ContactsContract.Data.DATA4,
             ),
-            "${ContactsContract.Data.MIMETYPE} IN (?, ?, ?, ?)",
+            "${ContactsContract.Data.MIMETYPE} IN (?, ?, ?, ?)" +
+                (if (one != null) " AND ${ContactsContract.Data.CONTACT_ID} = ?" else ""),
             arrayOf(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_ITEM_TYPE,
                 ContactsContract.CommonDataKinds.Email.CONTENT_ITEM_TYPE,
                 ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
                 ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
-            ),
+            ) + (one ?: emptyArray()),
             // Keep the order the user entered values in.
             "${ContactsContract.Data._ID} ASC",
         )?.use { c ->

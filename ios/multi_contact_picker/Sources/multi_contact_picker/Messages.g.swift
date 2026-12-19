@@ -344,6 +344,53 @@ struct ContactMessage: Hashable, CustomStringConvertible {
   }
 }
 
+/// What to fill in on the phone's new-contact screen.
+///
+/// Generated class from Pigeon that represents data sent in messages.
+struct NewContactMessage: Hashable, CustomStringConvertible {
+  var name: String? = nil
+  var phone: String? = nil
+  var email: String? = nil
+
+
+  // swift-format-ignore: AlwaysUseLowerCamelCase
+  static func fromList(_ pigeonVar_list: [Any?]) -> NewContactMessage? {
+    let name: String? = nilOrValue(pigeonVar_list[0])
+    let phone: String? = nilOrValue(pigeonVar_list[1])
+    let email: String? = nilOrValue(pigeonVar_list[2])
+
+    return NewContactMessage(
+      name: name,
+      phone: phone,
+      email: email
+    )
+  }
+  func toList() -> [Any?] {
+    return [
+      name,
+      phone,
+      email,
+    ]
+  }
+  static func == (lhs: NewContactMessage, rhs: NewContactMessage) -> Bool {
+    if Swift.type(of: lhs) != Swift.type(of: rhs) {
+      return false
+    }
+    return MessagesPigeonInternal.deepEquals(lhs.name, rhs.name) && MessagesPigeonInternal.deepEquals(lhs.phone, rhs.phone) && MessagesPigeonInternal.deepEquals(lhs.email, rhs.email)
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine("NewContactMessage")
+    MessagesPigeonInternal.deepHash(value: name, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: phone, hasher: &hasher)
+    MessagesPigeonInternal.deepHash(value: email, hasher: &hasher)
+  }
+
+  public var description: String {
+    return "NewContactMessage(name: \(String(describing: name)), phone: \(String(describing: phone)), email: \(String(describing: email)))"
+  }
+}
+
 private class MessagesPigeonCodecReader: FlutterStandardReader {
   override func readValue(ofType type: UInt8) -> Any? {
     switch type {
@@ -369,6 +416,8 @@ private class MessagesPigeonCodecReader: FlutterStandardReader {
       return LabeledValueMessage.fromList(self.readValue() as! [Any?])
     case 133:
       return ContactMessage.fromList(self.readValue() as! [Any?])
+    case 134:
+      return NewContactMessage.fromList(self.readValue() as! [Any?])
     default:
       return super.readValue(ofType: type)
     }
@@ -391,6 +440,9 @@ private class MessagesPigeonCodecWriter: FlutterStandardWriter {
       super.writeValue(value.toList())
     } else if let value = value as? ContactMessage {
       super.writeByte(133)
+      super.writeValue(value.toList())
+    } else if let value = value as? NewContactMessage {
+      super.writeByte(134)
       super.writeValue(value.toList())
     } else {
       super.writeValue(value)
@@ -430,6 +482,13 @@ protocol ContactsHostApi {
   /// Opens the phone's own contact picker. It needs no contacts permission.
   /// Returns null when the user cancels.
   func pickWithSystemPicker(field: SystemPickerFieldMessage, multiple: Bool, limit: Int64) async throws -> [ContactMessage]?
+  /// Whether the phone can show its own new-contact screen.
+  func canCreateContact() throws -> Bool
+  /// Opens the phone's own new-contact screen, filled in from [prefill]. The
+  /// Contacts app saves the contact, so no write permission is needed.
+  /// Returns the saved contact, or null when the user cancels or the
+  /// Contacts app doesn't say which contact it saved.
+  func createContact(prefill: NewContactMessage) async throws -> ContactMessage?
   /// The device's region as an ISO 3166 code such as "AU", used to put local
   /// phone numbers in international form.
   func deviceRegion() throws -> String?
@@ -567,6 +626,41 @@ class ContactsHostApiSetup {
       }
     } else {
       pickWithSystemPickerChannel.setMessageHandler(nil)
+    }
+    /// Whether the phone can show its own new-contact screen.
+    let canCreateContactChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.canCreateContact\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      canCreateContactChannel.setMessageHandler { _, reply in
+        do {
+          let result = try api.canCreateContact()
+          reply(wrapResult(result))
+        } catch {
+          reply(wrapError(error))
+        }
+      }
+    } else {
+      canCreateContactChannel.setMessageHandler(nil)
+    }
+    /// Opens the phone's own new-contact screen, filled in from [prefill]. The
+    /// Contacts app saves the contact, so no write permission is needed.
+    /// Returns the saved contact, or null when the user cancels or the
+    /// Contacts app doesn't say which contact it saved.
+    let createContactChannel = FlutterBasicMessageChannel(name: "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.createContact\(channelSuffix)", binaryMessenger: binaryMessenger, codec: codec)
+    if let api = api {
+      createContactChannel.setMessageHandler { message, reply in
+        let args = message as! [Any?]
+        let prefillArg = args[0] as! NewContactMessage
+        Task { @MainActor in
+          do {
+            let result = try await api.createContact(prefill: prefillArg)
+            reply(wrapResult(result))
+          } catch {
+            reply(wrapError(error))
+          }
+        }
+      }
+    } else {
+      createContactChannel.setMessageHandler(nil)
     }
     /// The device's region as an ISO 3166 code such as "AU", used to put local
     /// phone numbers in international form.

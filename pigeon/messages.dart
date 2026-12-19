@@ -83,6 +83,14 @@ class ContactMessage {
   String? sortKey;
 }
 
+/// What to fill in on the phone's new-contact screen.
+class NewContactMessage {
+  NewContactMessage({this.name, this.phone, this.email});
+  String? name;
+  String? phone;
+  String? email;
+}
+
 @HostApi()
 abstract class ContactsHostApi {
   PermissionStatusMessage checkPermission();
@@ -116,6 +124,16 @@ abstract class ContactsHostApi {
     bool multiple,
     int limit,
   );
+
+  /// Whether the phone can show its own new-contact screen.
+  bool canCreateContact();
+
+  /// Opens the phone's own new-contact screen, filled in from [prefill]. The
+  /// Contacts app saves the contact, so no write permission is needed.
+  /// Returns the saved contact, or null when the user cancels or the
+  /// Contacts app doesn't say which contact it saved.
+  @async
+  ContactMessage? createContact(NewContactMessage prefill);
 
   /// The device's region as an ISO 3166 code such as "AU", used to put local
   /// phone numbers in international form.

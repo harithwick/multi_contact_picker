@@ -378,6 +378,55 @@ data class ContactMessage (
     return "ContactMessage(id=$id, displayName=$displayName, givenName=$givenName, familyName=$familyName, organization=$organization, phones=$phones, emails=$emails, hasThumbnail=$hasThumbnail, sectionLabel=$sectionLabel, sortKey=$sortKey)"
   }
 }
+
+/**
+ * What to fill in on the phone's new-contact screen.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class NewContactMessage (
+  val name: String? = null,
+  val phone: String? = null,
+  val email: String? = null
+)
+ {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): NewContactMessage {
+      val name = pigeonVar_list[0] as String?
+      val phone = pigeonVar_list[1] as String?
+      val email = pigeonVar_list[2] as String?
+      return NewContactMessage(name, phone, email)
+    }
+  }
+  fun toList(): List<Any?> {
+    return listOf(
+      name,
+      phone,
+      email,
+    )
+  }
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as NewContactMessage
+    return MessagesPigeonUtils.deepEquals(this.name, other.name) && MessagesPigeonUtils.deepEquals(this.phone, other.phone) && MessagesPigeonUtils.deepEquals(this.email, other.email)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.name)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.phone)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.email)
+    return result
+  }
+  override fun toString(): String {
+    return "NewContactMessage(name=$name, phone=$phone, email=$email)"
+  }
+}
 private open class MessagesPigeonCodec : StandardMessageCodec() {
   override fun readValueOfType(type: Byte, buffer: ByteBuffer): Any? {
     return when (type) {
@@ -406,6 +455,11 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
           ContactMessage.fromList(it)
         }
       }
+      134.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let {
+          NewContactMessage.fromList(it)
+        }
+      }
       else -> super.readValueOfType(type, buffer)
     }
   }
@@ -429,6 +483,10 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
       }
       is ContactMessage -> {
         stream.write(133)
+        writeValue(stream, value.toList())
+      }
+      is NewContactMessage -> {
+        stream.write(134)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)
@@ -458,6 +516,15 @@ interface ContactsHostApi {
    * Returns null when the user cancels.
    */
   suspend fun pickWithSystemPicker(field: SystemPickerFieldMessage, multiple: Boolean, limit: Long): List<ContactMessage>?
+  /** Whether the phone can show its own new-contact screen. */
+  fun canCreateContact(): Boolean
+  /**
+   * Opens the phone's own new-contact screen, filled in from [prefill]. The
+   * Contacts app saves the contact, so no write permission is needed.
+   * Returns the saved contact, or null when the user cancels or the
+   * Contacts app doesn't say which contact it saved.
+   */
+  suspend fun createContact(prefill: NewContactMessage): ContactMessage?
   /**
    * The device's region as an ISO 3166 code such as "AU", used to put local
    * phone numbers in international form.
@@ -599,6 +666,40 @@ interface ContactsHostApi {
             CoroutineScope(Dispatchers.Main).launch {
               val wrapped: List<Any?> = try {
                 listOf(api.pickWithSystemPicker(fieldArg, multipleArg, limitArg))
+              } catch (exception: Throwable) {
+                MessagesPigeonUtils.wrapError(exception)
+              }
+              reply.reply(wrapped)
+            }
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.canCreateContact$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { _, reply ->
+            val wrapped: List<Any?> = try {
+              listOf(api.canCreateContact())
+            } catch (exception: Throwable) {
+              MessagesPigeonUtils.wrapError(exception)
+            }
+            reply.reply(wrapped)
+          }
+        } else {
+          channel.setMessageHandler(null)
+        }
+      }
+      run {
+        val channel = BasicMessageChannel<Any?>(binaryMessenger, "dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.createContact$separatedMessageChannelSuffix", codec)
+        if (api != null) {
+          channel.setMessageHandler { message, reply ->
+            val args = message as List<Any?>
+            val prefillArg = args[0] as NewContactMessage
+            CoroutineScope(Dispatchers.Main).launch {
+              val wrapped: List<Any?> = try {
+                listOf(api.createContact(prefillArg))
               } catch (exception: Throwable) {
                 MessagesPigeonUtils.wrapError(exception)
               }

@@ -52,6 +52,21 @@ abstract class ContactsSource {
   /// The device's country as an ISO 3166 code such as "AU", used to put
   /// local phone numbers in international form. Null when unknown.
   Future<String?> deviceRegion() async => null;
+
+  /// Whether [createContact] can show the phone's new-contact screen.
+  Future<bool> canCreateContact() async => false;
+
+  /// Opens the phone's own new-contact screen, filled in with [name],
+  /// [phone] and [email]. The phone's Contacts app saves the contact.
+  ///
+  /// Returns the saved contact, or null when the user cancels. Some Android
+  /// Contacts apps don't say which contact they saved, so null can also mean
+  /// a contact was saved: reload to be sure.
+  Future<PickerContact?> createContact({
+    String? name,
+    String? phone,
+    String? email,
+  }) => throw UnsupportedError('This source cannot create contacts.');
 }
 
 /// Reads the device address book through the plugin's native code.
@@ -79,6 +94,28 @@ class DeviceContactsSource extends ContactsSource {
     final messages = await _api.getContacts();
     final region = await deviceRegion();
     return [for (final m in messages) _contact(m, region)];
+  }
+
+  @override
+  Future<bool> canCreateContact() async {
+    try {
+      return await _api.canCreateContact();
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  @override
+  Future<PickerContact?> createContact({
+    String? name,
+    String? phone,
+    String? email,
+  }) async {
+    final message = await _api.createContact(
+      NewContactMessage(name: name, phone: phone, email: email),
+    );
+    if (message == null) return null;
+    return _contact(message, await deviceRegion());
   }
 
   @override
@@ -172,6 +209,8 @@ class FakeContactsSource extends ContactsSource {
     this.pickerSupport = SystemPickerSupport.multiple,
     this.systemPickResult,
     this.region = 'AU',
+    this.canCreate = true,
+    this.createResult,
   }) : contacts = contacts ?? generate(40);
 
   /// A fake with [count] generated contacts.
@@ -211,7 +250,20 @@ class FakeContactsSource extends ContactsSource {
   /// What [deviceRegion] returns.
   String? region;
 
+  /// What [canCreateContact] returns.
+  bool canCreate;
+
+  /// What the simulated new-contact screen returns. Return null to act as
+  /// if the user cancelled. When unset, it saves a contact made from the
+  /// filled-in values and adds it to [contacts].
+  PickerContact? Function(String? name, String? phone, String? email)?
+  createResult;
+
+  /// The values the last [createContact] call filled in.
+  ({String? name, String? phone, String? email})? lastPrefill;
+
   int requestCount = 0;
+  int createCount = 0;
   int systemPickCount = 0;
   int openSettingsCount = 0;
   int limitedPickerCount = 0;
@@ -258,6 +310,48 @@ class FakeContactsSource extends ContactsSource {
 
   @override
   Future<SystemPickerSupport> systemPickerSupport() async => pickerSupport;
+
+  @override
+  Future<bool> canCreateContact() async => canCreate;
+
+  @override
+  Future<PickerContact?> createContact({
+    String? name,
+    String? phone,
+    String? email,
+  }) async {
+    await _wait();
+    createCount++;
+    lastPrefill = (name: name, phone: phone, email: email);
+    final custom = createResult;
+    if (custom != null) {
+      final made = custom(name, phone, email);
+      if (made != null && !contacts.any((c) => c.id == made.id)) {
+        contacts = [...contacts, made];
+      }
+      return made;
+    }
+    final parts = (name ?? '').trim().split(RegExp(r'\s+'));
+    final made = PickerContact(
+      id: 'new-$createCount',
+      // PickerContact falls back to the number or email without a name.
+      displayName:
+          name?.trim() ??
+          (phone == null && email == null ? 'New person $createCount' : ''),
+      givenName: parts.first.isEmpty ? null : parts.first,
+      familyName: parts.length > 1 ? parts.sublist(1).join(' ') : null,
+      phones: [
+        if (phone != null && phone.isNotEmpty)
+          ContactValue(phone, label: 'mobile'),
+      ],
+      emails: [
+        if (email != null && email.isNotEmpty)
+          ContactValue(email, label: 'home'),
+      ],
+    );
+    contacts = [...contacts, made];
+    return made;
+  }
 
   @override
   Future<List<PickerContact>?> pickWithSystemPicker({

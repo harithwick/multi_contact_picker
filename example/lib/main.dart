@@ -60,6 +60,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _search = true;
   bool _index = true;
   bool _customTiles = false;
+  bool _addContact = true;
   List<PickedContact> _picked = const [];
 
   Future<void> _open() async {
@@ -84,6 +85,7 @@ class _HomeScreenState extends State<HomeScreen> {
       showSearch: _search,
       showAlphabetIndex: _index,
       tileBuilder: _customTiles ? _tile : null,
+      showAddContact: _addContact,
     );
     if (result != null) setState(() => _picked = result);
   }
@@ -229,6 +231,12 @@ class _HomeScreenState extends State<HomeScreen> {
             title: const Text('A–Z index'),
             value: _index,
             onChanged: (v) => setState(() => _index = v),
+          ),
+          SwitchListTile(
+            title: const Text('New contact row'),
+            subtitle: const Text("Opens the phone's new-contact screen"),
+            value: _addContact,
+            onChanged: (v) => setState(() => _addContact = v),
           ),
           SwitchListTile(
             title: const Text('Custom rows'),
