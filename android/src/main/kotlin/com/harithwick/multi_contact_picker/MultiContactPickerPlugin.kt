@@ -227,10 +227,11 @@ class MultiContactPickerPlugin :
             )
             if (multiple) {
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                // The system allows at most 100.
+                // The system allows at most 100. A limit of 0 means none was
+                // set, so it gets the most the system allows, not 1.
                 putExtra(
                     ContactsPickerSessionContract.EXTRA_PICK_CONTACTS_SELECTION_LIMIT,
-                    limit.coerceIn(1, 100).toInt(),
+                    if (limit <= 0) 100 else limit.coerceAtMost(100).toInt(),
                 )
             }
         }
