@@ -12,7 +12,7 @@
 - `FakeContactsSource` simulates the system picker and has `international()` sample names.
 
 **Changed**
-- The Android plugin compiles against SDK 37 for the Android 17 contact picker. Your app's own `compileSdk` doesn't need to change.
+- The Android plugin compiles against SDK 37 for the Android 17 contact picker. Apps on `compileSdk` 34 to 36 still build, with a warning; set `compileSdk = 37` to silence it.
 
 ## 2.1.0
 

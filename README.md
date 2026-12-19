@@ -84,7 +84,7 @@ final picked = await MultiContactPicker.show(
 
 The phone's picker has its own look, so `style`, `strings` and the builders don't apply to it. Results that fail `require` or `filter` are left out. Check `MultiContactPicker.systemPickerSupport()` to see what the device can do.
 
-Android 17's multi-select picker needs `compileSdk` 37 in the plugin, which it sets. Your app can keep its own `compileSdk`.
+The plugin compiles against Android SDK 37 for Android 17's multi-select picker. Apps on `compileSdk` 34 to 36 still build and work, but the build prints a warning about it. Set `compileSdk = 37` in `android/app/build.gradle.kts` to silence it.
 
 If your app only uses `system`, you can drop the contacts permission from your Android app with `<uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />` in its manifest. Keep `NSContactsUsageDescription` on iOS, because App Store checks look for it in any app that includes contacts code.
 
