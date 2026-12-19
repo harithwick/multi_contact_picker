@@ -59,9 +59,10 @@ abstract class ContactsSource {
   /// Opens the phone's own new-contact screen, filled in with [name],
   /// [phone] and [email]. The phone's Contacts app saves the contact.
   ///
-  /// Returns the saved contact, or null when the user cancels. Some Android
-  /// Contacts apps don't say which contact they saved, so null can also mean
-  /// a contact was saved: reload to be sure.
+  /// Returns the saved contact, or null when the user cancels. On Android,
+  /// when the Contacts app doesn't say which contact it saved, the plugin
+  /// looks for the one added while the screen was open; in the rare case it
+  /// can't find it, null can also mean a contact was saved, so reload.
   Future<PickerContact?> createContact({
     String? name,
     String? phone,

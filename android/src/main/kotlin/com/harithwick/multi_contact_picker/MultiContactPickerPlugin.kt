@@ -39,6 +39,8 @@ class MultiContactPickerPlugin :
     private var pendingPick: CompletableDeferred<List<ContactMessage>?>? = null
     private var pendingPickField = SystemPickerFieldMessage.CONTACT
     private var pendingCreate: CompletableDeferred<ContactMessage?>? = null
+    /** The newest raw contact before the new-contact screen opened. */
+    private var rawIdBeforeCreate: Long? = null
 
     // FlutterPlugin
 
@@ -304,6 +306,17 @@ class MultiContactPickerPlugin :
         pendingCreate?.let { return it.await() }
         val deferred = CompletableDeferred<ContactMessage?>()
         pendingCreate = deferred
+        rawIdBeforeCreate = if (isGranted()) {
+            withContext(Dispatchers.IO) {
+                try {
+                    newestRawContactId(requireContext().contentResolver)
+                } catch (e: Exception) {
+                    null
+                }
+            }
+        } else {
+            null
+        }
         try {
             act.startActivityForResult(insertIntent(prefill), CREATE_REQUEST_CODE)
         } catch (e: Exception) {
@@ -316,10 +329,10 @@ class MultiContactPickerPlugin :
     private fun onCreateResult(resultCode: Int, data: Intent?) {
         val deferred = pendingCreate ?: return
         pendingCreate = null
+        val before = rawIdBeforeCreate
+        rawIdBeforeCreate = null
         val uri = data?.data
-        // Some Contacts apps report a cancel even after saving. The picker
-        // reloads after every return, so a missed contact still shows up.
-        if (resultCode != Activity.RESULT_OK || uri == null || !isGranted()) {
+        if (!isGranted()) {
             deferred.complete(null)
             return
         }
@@ -327,7 +340,13 @@ class MultiContactPickerPlugin :
         val region = deviceRegion()
         Thread {
             val result = try {
-                contactIdFor(resolver, uri)?.let {
+                // Google Contacts and some other Contacts apps return no URI,
+                // or report a cancel, even after saving. Then look for a raw
+                // contact made while the screen was open.
+                val id = uri?.takeIf { resultCode == Activity.RESULT_OK }
+                    ?.let { contactIdFor(resolver, it) }
+                    ?: before?.let { newContactIdSince(resolver, it) }
+                id?.let {
                     ContactsReader(resolver, region).readAll(contactId = it).firstOrNull()
                 }
             } catch (e: Exception) {
@@ -335,6 +354,36 @@ class MultiContactPickerPlugin :
             }
             deferred.complete(result)
         }.start()
+    }
+
+    /** The highest raw contact id, or 0 when there are none. */
+    private fun newestRawContactId(resolver: ContentResolver): Long {
+        resolver.query(
+            ContactsContract.RawContacts.CONTENT_URI,
+            arrayOf(ContactsContract.RawContacts._ID),
+            null,
+            null,
+            "${ContactsContract.RawContacts._ID} DESC LIMIT 1",
+        )?.use { c ->
+            if (c.moveToFirst()) return c.getLong(0)
+        }
+        return 0
+    }
+
+    /** The contact behind the newest raw contact added after [rawId]. */
+    private fun newContactIdSince(resolver: ContentResolver, rawId: Long): Long? {
+        resolver.query(
+            ContactsContract.RawContacts.CONTENT_URI,
+            arrayOf(ContactsContract.RawContacts.CONTACT_ID),
+            "${ContactsContract.RawContacts._ID} > ? AND " +
+                "${ContactsContract.RawContacts.DELETED} = 0 AND " +
+                "${ContactsContract.RawContacts.CONTACT_ID} IS NOT NULL",
+            arrayOf(rawId.toString()),
+            "${ContactsContract.RawContacts._ID} DESC LIMIT 1",
+        )?.use { c ->
+            if (c.moveToFirst() && !c.isNull(0)) return c.getLong(0)
+        }
+        return null
     }
 
     /** The aggregate contact id behind a raw contact or contact URI. */

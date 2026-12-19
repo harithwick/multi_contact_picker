@@ -104,7 +104,7 @@ final picked = await MultiContactPicker.show(
 
 Both open the phone's own new-contact screen. The phone's Contacts app saves the contact, so your app needs no write permission. Afterwards the list reloads and the new contact is selected, unless the selection limit is reached or it fails `require` or `filter`. In single-select the new contact is picked straight away.
 
-To open the screen without the picker, call `MultiContactPicker.createContact(name: ..., phone: ..., email: ...)`. It returns the saved contact, or null if the user cancelled. Some Android Contacts apps don't report which contact they saved, so it can also return null after a save.
+To open the screen without the picker, call `MultiContactPicker.createContact(name: ..., phone: ..., email: ...)`. It returns the saved contact, or null if the user cancelled. Some Android Contacts apps, such as Google Contacts, don't report which contact they saved; then the plugin looks for the contact added while the screen was open.
 
 ## Look and colours
 

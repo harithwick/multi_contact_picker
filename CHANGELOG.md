@@ -8,7 +8,7 @@
 - `ContactsSource.createContact()` and `canCreateContact()`. `FakeContactsSource` simulates them, with `createResult`, `canCreate` and `lastPrefill`.
 - `MultiContactPickerStrings.newContact` and `addToContacts`.
 
-The phone's Contacts app saves new contacts, so no write permission is needed.
+The phone's Contacts app saves new contacts, so no write permission is needed. On Android, when the Contacts app (such as Google Contacts) doesn't say which contact it saved, the plugin finds the contact added while the screen was open, so it is still selected.
 
 ## 2.2.0
 

@@ -403,9 +403,9 @@ class MultiContactPicker extends StatefulWidget {
   /// contact, or null when the user cancels.
   ///
   /// The phone's Contacts app saves the contact, so no write permission is
-  /// needed, but the app must be able to read contacts to get it back. Some
-  /// Android Contacts apps don't report what they saved; then this returns
-  /// null even though a contact was made.
+  /// needed, but the app must be able to read contacts to get it back. When
+  /// an Android Contacts app (such as Google Contacts) doesn't report what it
+  /// saved, the plugin looks for the contact added while the screen was open.
   static Future<PickerContact?> createContact({
     String? name,
     String? phone,
