@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The picker only reads contacts. Apps add this permission automatically
+         through manifest merging. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+</manifest>

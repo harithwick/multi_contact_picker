@@ -1,3 +1,40 @@
+# Changelog
+
+## 2.0.0
+
+A rewrite. See "Migrating from 1.x" in the README.
+
+**Breaking**
+- The package is now a plugin with its own Android (Kotlin) and iOS (Swift) code. `contacts_service` and `permission_handler` are no longer dependencies.
+- The picker returns `List<PickedContact>` instead of `contacts_service`'s `Contact`.
+- `error` now receives a `ContactsPermissionStatus`. It, `contactBuilder` and `emptyState` are deprecated in favour of `permissionDeniedBuilder`, `tileBuilder` and `emptyBuilder`.
+- Requires Flutter 3.38, Android API 24 and iOS 15.
+- Android apps no longer need `WRITE_CONTACTS`. `READ_CONTACTS` is added by the plugin.
+
+**Fixed**
+- The close button now closes the picker.
+- Custom rows can select contacts: `tileBuilder` passes a `toggle` callback, and `contactBuilder` rows are tappable.
+- No more crash on launch with Flutter's UIScene app lifecycle on iOS.
+- Permanently denied permission shows an Open Settings button, and the picker re-checks when the app returns.
+- Load errors show a retry button instead of an endless spinner.
+- Initials no longer crash on names with double spaces.
+- Sorting ignores case and accents. Contacts without a name are kept, under `#`.
+
+**New**
+- `MultiContactPicker.show()` opens the picker as a page, dialog or bottom sheet and returns the result.
+- Search by name, number or email, ignoring accents.
+- A-Z section headers and a scrubbable index.
+- `maxSelection`, `minSelection`, `initiallySelected` and a single-select mode.
+- Pick a specific phone number or email with `selectionMode`.
+- `require` and `filter` to hide contacts.
+- Select all, clear, and removable chips for picked contacts.
+- iOS 18 limited contacts access, with a banner to share more contacts.
+- Photos load lazily, with coloured initials as the fallback.
+- Follows the app theme, including dark mode and large text, with screen reader labels.
+- All text can be changed through `MultiContactPickerStrings`.
+- `MultiContactPickerController` to read or drive the selection.
+- `FakeContactsSource` for tests, simulators and demos.
+
 ## 1.1.6
 
 Fixed padding of the top close button

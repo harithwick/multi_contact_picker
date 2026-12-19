@@ -1,149 +1,219 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:multi_contact_picker/multi_contact_picker.dart';
-import 'package:flutter/cupertino.dart';
 
-//
-// Make sure you add the Android and iOS permission tags as mentioned in package homepage
-// Please run this in an actual physical device. Will not work on simulators
-//
-void main() {
-  runApp(const MyApp());
+void main() => runApp(const ExampleApp());
+
+class ExampleApp extends StatefulWidget {
+  const ExampleApp({super.key});
+
+  @override
+  State<ExampleApp> createState() => _ExampleAppState();
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class _ExampleAppState extends State<ExampleApp> {
+  ThemeMode _mode = ThemeMode.system;
+
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'Multi Contact Picker',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
-        useMaterial3: true,
+      debugShowCheckedModeBanner: false,
+      themeMode: _mode,
+      theme: ThemeData(colorSchemeSeed: Colors.indigo),
+      darkTheme: ThemeData(
+        colorSchemeSeed: Colors.indigo,
+        brightness: Brightness.dark,
       ),
-      home: const HomeScreen(),
+      // multi_contact_picker uses flutter/material.dart, so apps on
+      // material_ui pass their theme and translations through this bridge.
+      // ignore: deprecated_member_use
+      builder: (context, child) => MaterialUiCompatibilityBridge(child: child!),
+      home: HomeScreen(
+        themeMode: _mode,
+        onThemeMode: (m) => setState(() => _mode = m),
+      ),
     );
   }
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
+  const HomeScreen({
+    super.key,
+    required this.themeMode,
+    required this.onThemeMode,
+  });
+
+  final ThemeMode themeMode;
+  final ValueChanged<ThemeMode> onThemeMode;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  bool _fakeContacts = false;
+  PickerPresentation _presentation = PickerPresentation.page;
+  ContactSelectionMode _mode = ContactSelectionMode.contact;
+  int? _max;
+  bool _search = true;
+  bool _index = true;
+  bool _customTiles = false;
+  List<PickedContact> _picked = const [];
+
+  Future<void> _open() async {
+    final result = await MultiContactPicker.show(
+      context,
+      presentation: _presentation,
+      source: _fakeContacts ? FakeContactsSource.generated(250) : null,
+      selectionMode: _mode,
+      maxSelection: _max,
+      initiallySelected: _picked.map((p) => p.id),
+      showSearch: _search,
+      showAlphabetIndex: _index,
+      tileBuilder: _customTiles ? _tile : null,
+    );
+    if (result != null) setState(() => _picked = result);
+  }
+
+  Widget _tile(
+    BuildContext context,
+    PickerContact contact,
+    bool selected,
+    VoidCallback toggle,
+  ) {
+    return ListTile(
+      onTap: toggle,
+      title: Text(contact.displayName),
+      subtitle: Text('${contact.phones.length} numbers'),
+      trailing: Icon(selected ? Icons.favorite : Icons.favorite_border),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-        body: CustomScrollView(
-      slivers: <Widget>[
-        const CupertinoSliverNavigationBar(
-          largeTitle: Text('Home'),
-          brightness: Brightness.light,
-          automaticallyImplyLeading: false,
-        ),
-        SliverSafeArea(
-          minimum: const EdgeInsets.only(top: 4),
-          sliver: SliverList(
-            delegate: SliverChildListDelegate(
-              [
-                const SizedBox(height: 30),
-                TextButton(
-                    onPressed: () {
-                      Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (_) => MultiContactPicker()))
-                          .then((value) {
-                        if (value != null) {
-                          // List of selected contacts will be returned to you
-                          debugPrint(value.toString());
-                        }
-                      });
-                    },
-                    child: const Text("Material Page")),
-                const SizedBox(height: 30),
-                TextButton(
-                    onPressed: () {
-                      showDialog(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (BuildContext context) {
-                            return MultiContactPicker();
-                          }).then((value) {
-                        if (value != null) {
-                          debugPrint(value.toString());
-                        }
-                      });
-                    },
-                    child: const Text("Dialog Box")),
-                const SizedBox(height: 30),
-                TextButton(
-                    onPressed: () {
-                      showDialog(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (BuildContext context) {
-                            return MultiContactPicker(
-                              appBar: AppBar(
-                                title: const Text("Contact Picker"),
-                              ),
-                              floatingActionButton: const CircleAvatar(
-                                backgroundColor: Colors.blue,
-                                child: Icon(Icons.check),
-                              ),
-                              loader: const CircularProgressIndicator(),
-                              error: (permission) {
-                                return Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.center,
-                                  children: [
-                                    const Text(
-                                      "Error trying to get contacts",
-                                      textAlign: TextAlign.center,
-                                    ),
-                                    Text(
-                                      permission.toString(),
-                                      textAlign: TextAlign.center,
-                                    ),
-                                  ],
-                                );
-                              },
-                              emptyState: const Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.center,
-                                children: [
-                                  Text(
-                                    "No contacts to display",
-                                    textAlign: TextAlign.center,
-                                  )
-                                ],
-                              ),
-                              contactBuilder: (context, contact, selected) {
-                                return ListTile(
-                                  title: Text(contact.displayName.toString()),
-                                  trailing: Checkbox(
-                                    activeColor: Colors.blue,
-                                    checkColor: Colors.white,
-                                    onChanged: (value) {},
-                                    value: selected,
-                                  ),
-                                );
-                              },
-                            );
-                          }).then((value) {
-                        if (value != null) {
-                          debugPrint(value.toString());
-                        }
-                      });
-                    },
-                    child: const Text("Advanced Customisations"))
+      appBar: AppBar(title: const Text('Multi Contact Picker')),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: 96),
+        children: [
+          SwitchListTile(
+            title: const Text('Use sample contacts'),
+            subtitle: const Text('250 made-up contacts, no permission needed'),
+            value: _fakeContacts,
+            onChanged: (v) => setState(() => _fakeContacts = v),
+          ),
+          ListTile(
+            title: const Text('Open as'),
+            trailing: SegmentedButton<PickerPresentation>(
+              segments: const [
+                ButtonSegment(
+                  value: PickerPresentation.page,
+                  label: Text('Page'),
+                ),
+                ButtonSegment(
+                  value: PickerPresentation.dialog,
+                  label: Text('Dialog'),
+                ),
+                ButtonSegment(
+                  value: PickerPresentation.bottomSheet,
+                  label: Text('Sheet'),
+                ),
               ],
+              selected: {_presentation},
+              onSelectionChanged: (s) =>
+                  setState(() => _presentation = s.first),
             ),
           ),
-        )
-      ],
-    ));
+          ListTile(
+            title: const Text('Pick'),
+            trailing: SegmentedButton<ContactSelectionMode>(
+              segments: const [
+                ButtonSegment(
+                  value: ContactSelectionMode.contact,
+                  label: Text('Contacts'),
+                ),
+                ButtonSegment(
+                  value: ContactSelectionMode.phone,
+                  label: Text('Numbers'),
+                ),
+                ButtonSegment(
+                  value: ContactSelectionMode.email,
+                  label: Text('Emails'),
+                ),
+              ],
+              selected: {_mode},
+              onSelectionChanged: (s) => setState(() => _mode = s.first),
+            ),
+          ),
+          ListTile(
+            title: const Text('Limit'),
+            trailing: DropdownButton<int?>(
+              value: _max,
+              items: const [
+                DropdownMenuItem(value: null, child: Text('No limit')),
+                DropdownMenuItem(value: 1, child: Text('1 (single)')),
+                DropdownMenuItem(value: 3, child: Text('3')),
+                DropdownMenuItem(value: 10, child: Text('10')),
+              ],
+              onChanged: (v) => setState(() => _max = v),
+            ),
+          ),
+          SwitchListTile(
+            title: const Text('Search bar'),
+            value: _search,
+            onChanged: (v) => setState(() => _search = v),
+          ),
+          SwitchListTile(
+            title: const Text('A–Z index'),
+            value: _index,
+            onChanged: (v) => setState(() => _index = v),
+          ),
+          SwitchListTile(
+            title: const Text('Custom rows'),
+            value: _customTiles,
+            onChanged: (v) => setState(() => _customTiles = v),
+          ),
+          ListTile(
+            title: const Text('Theme'),
+            trailing: SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+              ],
+              selected: {widget.themeMode},
+              onSelectionChanged: (s) => widget.onThemeMode(s.first),
+            ),
+          ),
+          const Divider(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: Text(
+              _picked.isEmpty
+                  ? 'Nothing picked yet'
+                  : 'Picked (${_picked.length})',
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+          ),
+          for (final p in _picked)
+            ListTile(
+              dense: true,
+              title: Text(p.displayName),
+              subtitle: Text(
+                [
+                  p.phone?.value,
+                  p.email?.value,
+                ].whereType<String>().join(' · '),
+              ),
+            ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('open-picker'),
+        onPressed: _open,
+        icon: const Icon(Icons.contacts),
+        label: const Text('Pick contacts'),
+      ),
+    );
   }
 }

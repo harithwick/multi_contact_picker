@@ -1,128 +1,72 @@
 # Multi Contact Picker
 
-[![pub](https://img.shields.io/pub/v/multi_contact_picker?label=version)](https://pub.dev/packages/multi_contact_picker)
-[![pub points](https://img.shields.io/pub/points/multi_contact_picker)](https://pub.dev/packages/multi_contact_picker/score)
-[![popularity](https://img.shields.io/pub/popularity/multi_contact_picker)](https://pub.dev/packages/multi_contact_picker/score)
-[![likes](https://img.shields.io/pub/likes/multi_contact_picker)](https://pub.dev/packages/multi_contact_picker/score)
+[![pub](https://img.shields.io/pub/v/multi_contact_picker?label=pub.dev)](https://pub.dev/packages/multi_contact_picker)
+[![CI](https://github.com/harithwick/multi_contact_picker/actions/workflows/ci.yml/badge.svg)](https://github.com/harithwick/multi_contact_picker/actions/workflows/ci.yml)
 
-A highly customisable Flutter widget to read multiple contacts on Android and iOS including contact permission handling.
-**Please note this package will not work on simulators**
-## Get started
+A Flutter contact picker that lets users select several contacts at once. It has search, an A–Z index and permission handling built in, and it works on Android and iOS.
 
-### Installation
+<p>
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/list.png" width="200" alt="Contact list with A–Z index">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/search.png" width="200" alt="Searching contacts">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/selected.png" width="200" alt="Several contacts selected">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/dark.png" width="200" alt="Dark mode">
+</p>
 
-iOS: Add the following key/value pair to your app's `Info.plist`
-```xml
-<plist version="1.0">
-<dict>
-    ...
-    <key>NSContactsUsageDescription</key>
-    <string>Reason we need access to the contact list</string>
-</dict>
-</plist>
+## Install
+
+```sh
+flutter pub add multi_contact_picker
 ```
-Android: Add the following `<uses-permissions>` tags to your app's `AndroidManifest.xml`
+
+**iOS:** add a reason for contacts access to `ios/Runner/Info.plist`:
+
 ```xml
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" ...>
-    <uses-permission android:name="android.permission.READ_CONTACTS"/>
-    <uses-permission android:name="android.permission.WRITE_CONTACTS"/>
-    <application ...>
-    ...
+<key>NSContactsUsageDescription</key>
+<string>Choose friends to invite from your contacts.</string>
 ```
+
+**Android:** nothing to add. The plugin adds the `READ_CONTACTS` permission itself.
 
 ## Usage
 
-Multi contact can be used in two forms, as a fullscreen dialog or as a standalone screen. My personal preference is a fullscreen dialog.
-
-#### 1. Fullscreen dialog
 ```dart
-showDialog(
-  context: context,
-  barrierDismissible: false,
-  builder: (BuildContext context) {
-    //Customise the MultiContactPicker to your liking
-    return  MultiContactPicker();
-  }).then((value) {
-    if (value != null){
-      debugPrint(value);
-    }
-  });
+final picked = await MultiContactPicker.show(context);
 
+if (picked != null) {
+  for (final contact in picked) {
+    print('${contact.displayName}: ${contact.phone?.value}');
+  }
+}
 ```
 
-#### 2. Material Page 
-```dart
-Navigator.push(context,
-  MaterialPageRoute(
-  builder: (_) => MultiContactPicker()))
-  .then((value) {
-    if (value != null) {
-      // List of selected contacts will be returned to you
-      debugPrint(value);
-    }
-});
+`picked` is null if the user closed the picker. The picker asks for permission when it opens. If the user said no for good, it shows a button to open Settings.
 
-```
+## Customisation
 
-## Advanced Example 
 ```dart
-  showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext context) {
-        return MultiContactPicker(
-          appBar: AppBar(
-            title: const Text("Contact Picker"),
-          ),
-          floatingActionButton: const CircleAvatar(
-            backgroundColor: Colors.blue,
-            child: Icon(Icons.check),
-          ),
-          loader: const CircularProgressIndicator(),
-          error: (permission) {
-            return Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                const Text(
-                  "Error trying to get contacts",
-                  textAlign: TextAlign.center,
-                ),
-                Text(
-                  permission.toString(),
-                  textAlign: TextAlign.center,
-                ),
-              ],
-            );
-          },
-          emptyState: const Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                "No contacts to display",
-                textAlign: TextAlign.center,
-              )
-            ],
-          ),
-          contactBuilder: (context, contact, selected) {
-            return ListTile(
-              title: Text(contact.displayName.toString()),
-              trailing: Checkbox(
-                activeColor: Colors.blue,
-                checkColor: Colors.white,
-                onChanged: (value) {},
-                value: selected,
-              ),
-            );
-          },
-        );
-      }).then((value) {
-        if (value != null) {
-          // Returns a List<Contact>
-          debugPrint(value.toString());
-        }
-    },
+final picked = await MultiContactPicker.show(
+  context,
+  presentation: PickerPresentation.bottomSheet, // or page, dialog
+  selectionMode: ContactSelectionMode.phone,    // pick one number per contact
+  maxSelection: 5,
+  initiallySelected: previous.map((c) => c.id),
+  strings: const MultiContactPickerStrings(title: 'Invite friends'),
+  tileBuilder: (context, contact, selected, toggle) => ListTile(
+    title: Text(contact.displayName),
+    trailing: Icon(selected ? Icons.check_circle : Icons.circle_outlined),
+    onTap: toggle,
+  ),
 );
-
 ```
+
+Every option is documented in the [API reference](https://pub.dev/documentation/multi_contact_picker/latest/). Two worth knowing:
+
+- **Simulators and tests:** pass `source: FakeContactsSource.generated(100)` to show made-up contacts without any permission prompt.
+- **Apps on `material_ui`:** the picker uses `package:flutter/material.dart`. Add Flutter's `MaterialUiCompatibilityBridge` in `MaterialApp.builder` so it picks up your theme, as the [example app](example/lib/main.dart) does.
+
+## Migrating from 1.x
+
+- The result is now a `List<PickedContact>`. Use `contact.displayName`, `contact.phone`, `contact.email`, or `contact.contact` for every number and email.
+- Replace `contactBuilder` with `tileBuilder`, and call `toggle` when the row is tapped.
+- Replace `error` with `permissionDeniedBuilder`, and `emptyState` with `emptyBuilder`.
+- Remove `contacts_service` and `permission_handler` if nothing else in your app uses them. Android no longer needs `WRITE_CONTACTS`.
