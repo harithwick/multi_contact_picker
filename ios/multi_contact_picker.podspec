@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'multi_contact_picker'
-  s.version          = '2.0.0'
+  s.version          = '2.1.0'
   s.summary          = 'Read-only address book access for the multi_contact_picker Flutter package.'
   s.description      = <<-DESC
 Reads contacts with the Contacts framework, including iOS 18 limited access.

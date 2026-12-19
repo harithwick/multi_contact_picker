@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0
+## 2.1.0
 
 A rewrite. See "Migrating from 1.x" in the README.
 
