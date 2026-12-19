@@ -216,7 +216,7 @@ class MultiContactPickerPlugin :
             )
         }
         return Intent(ContactsPickerSessionContract.ACTION_PICK_CONTACTS).apply {
-            putExtra(ContactsPickerSessionContract.EXTRA_USE_SYSTEM_CONTACTS_PICKER, true)
+            putExtra(Intent.EXTRA_USE_SYSTEM_CONTACTS_PICKER, true)
             putStringArrayListExtra(
                 ContactsPickerSessionContract.EXTRA_PICK_CONTACTS_REQUESTED_DATA_FIELDS,
                 fields,
@@ -325,8 +325,8 @@ internal class ContactsReader(
                 ContactsContract.Contacts._ID,
                 ContactsContract.Contacts.DISPLAY_NAME_PRIMARY,
                 ContactsContract.Contacts.PHOTO_THUMBNAIL_URI,
-                ContactsContract.Contacts.PHONEBOOK_LABEL_PRIMARY,
-                ContactsContract.Contacts.PHONEBOOK_BUCKET_PRIMARY,
+                PHONEBOOK_LABEL,
+                PHONEBOOK_BUCKET,
             ),
             null,
             null,
@@ -336,8 +336,8 @@ internal class ContactsReader(
             val idCol = c.getColumnIndexOrThrow(ContactsContract.Contacts._ID)
             val nameCol = c.getColumnIndexOrThrow(ContactsContract.Contacts.DISPLAY_NAME_PRIMARY)
             val photoCol = c.getColumnIndexOrThrow(ContactsContract.Contacts.PHOTO_THUMBNAIL_URI)
-            val labelCol = c.getColumnIndex(ContactsContract.Contacts.PHONEBOOK_LABEL_PRIMARY)
-            val bucketCol = c.getColumnIndex(ContactsContract.Contacts.PHONEBOOK_BUCKET_PRIMARY)
+            val labelCol = c.getColumnIndex(PHONEBOOK_LABEL)
+            val bucketCol = c.getColumnIndex(PHONEBOOK_BUCKET)
             var row = 0
             while (c.moveToNext()) {
                 val id = c.getLong(idCol)
@@ -425,6 +425,11 @@ internal class ContactsReader(
     }
 
     companion object {
+        // The index letter and bucket the Contacts app uses. These columns
+        // are public in the provider but hidden from the SDK.
+        const val PHONEBOOK_LABEL = "phonebook_label"
+        const val PHONEBOOK_BUCKET = "phonebook_bucket"
+
         fun toE164(number: String, region: String?): String? {
             if (number.trim().startsWith("+")) {
                 val digits = number.filter { it.isDigit() }
