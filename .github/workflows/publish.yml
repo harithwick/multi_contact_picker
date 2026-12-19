@@ -1,6 +1,7 @@
 # Publishes to pub.dev when a tag like v2.0.0 is pushed.
 # Turn on automated publishing for this repository in the package's pub.dev
-# admin page first: https://dart.dev/tools/pub/automated-publishing
+# admin page first (tag pattern v{{version}}):
+# https://dart.dev/tools/pub/automated-publishing
 name: Publish to pub.dev
 
 on:
@@ -10,8 +11,17 @@ on:
 
 jobs:
   publish:
+    runs-on: ubuntu-latest
+    environment: pub.dev
     permissions:
-      id-token: write
-    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
-    with:
-      environment: pub.dev
+      id-token: write # pub.dev checks the GitHub OIDC token
+    steps:
+      - uses: actions/checkout@v4
+      # Sets up the pub.dev credentials from the OIDC token.
+      - uses: dart-lang/setup-dart@v1
+      # This is a Flutter package, so publish with the Flutter SDK.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - run: flutter pub publish --force
