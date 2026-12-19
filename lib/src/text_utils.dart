@@ -40,8 +40,58 @@ String sectionOf(String name) {
   return code >= 65 && code <= 90 ? first : '#';
 }
 
+const _honorifics = {
+  'mr',
+  'mrs',
+  'ms',
+  'miss',
+  'mx',
+  'dr',
+  'prof',
+  'sir',
+  'dame',
+  'rev',
+  'fr',
+  'hon',
+  'capt',
+  'lt',
+  'col',
+  'gen',
+  'sr',
+  'sra',
+  'herr',
+  'frau',
+  'mme',
+  'mlle',
+};
+
+bool _isHonorific(String word) =>
+    _honorifics.contains(normalize(word).replaceAll('.', ''));
+
+/// [name] without leading honorifics, so "Dr. Kate Bell" sorts under K.
+String withoutHonorifics(String name) {
+  final words = name.trim().split(RegExp(r'\s+'));
+  var i = 0;
+  while (i < words.length - 1 && _isHonorific(words[i])) {
+    i++;
+  }
+  return words.sublist(i).join(' ');
+}
+
+/// Whether [char] is a CJK ideograph, kana or hangul syllable.
+bool _isCjk(String char) {
+  final c = char.runes.first;
+  return (c >= 0x3040 && c <= 0x30FF) || // kana
+      (c >= 0x3400 && c <= 0x4DBF) ||
+      (c >= 0x4E00 && c <= 0x9FFF) ||
+      (c >= 0xAC00 && c <= 0xD7AF) || // hangul
+      (c >= 0xF900 && c <= 0xFAFF) ||
+      (c >= 0x20000 && c <= 0x2FA1F);
+}
+
 /// Initials from the first and last word of [name], such as "AB" for
-/// "Anna-Karin Elisabeth Bergström". Safe with extra spaces, empty input and
+/// "Anna-Karin Elisabeth Bergström". Leading honorifics ("Dr.") are skipped,
+/// and CJK names give one character. Safe with extra spaces, empty input and
 /// emoji.
 String initialsOf(String name) {
   final words = name
@@ -49,8 +99,13 @@ String initialsOf(String name) {
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
       .toList();
+  while (words.length > 1 && _isHonorific(words.first)) {
+    words.removeAt(0);
+  }
   if (words.isEmpty) return '';
   String first(String w) => w.characters.first.toUpperCase();
-  if (words.length == 1) return first(words.single);
-  return first(words.first) + first(words.last);
+  final start = first(words.first);
+  if (_isCjk(start)) return start;
+  if (words.length == 1) return start;
+  return start + first(words.last);
 }

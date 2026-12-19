@@ -12,6 +12,8 @@ class MultiContactPickerStrings {
     this.selectAll = 'Select all',
     this.clear = 'Clear',
     this.close = 'Close',
+    this.cancel = 'Cancel',
+    this.cupertinoSelectAll = 'Select All',
     this.noContacts = 'No contacts to show',
     this.noResults = 'No matches',
     this.unnamed = 'No name',
@@ -42,7 +44,15 @@ class MultiContactPickerStrings {
   final String done;
   final String selectAll;
   final String clear;
+
+  /// The tooltip on the Android close button.
   final String close;
+
+  /// The iOS Cancel button, in the header and on the number chooser.
+  final String cancel;
+
+  /// "Select all" in iOS title case, for the iOS header.
+  final String cupertinoSelectAll;
   final String noContacts;
   final String noResults;
   final String unnamed;

@@ -17,10 +17,13 @@ A rewrite. See "Migrating from 1.x" in the README.
 - No more crash on launch with Flutter's UIScene app lifecycle on iOS.
 - Permanently denied permission shows an Open Settings button, and the picker re-checks when the app returns.
 - Load errors show a retry button instead of an endless spinner.
-- Initials no longer crash on names with double spaces.
+- Initials no longer crash on names with double spaces, skip titles such as "Dr.", and use one character for CJK names. Titles don't decide where a name sorts.
 - Sorting ignores case and accents. Contacts without a name are kept, under `#`.
 
 **New**
+- Native look on each platform: Cupertino on iOS (check circles, iOS search field with Cancel, capsule chips, action sheet for numbers, a toast and haptic at the limit) and Material 3 on Android. Choose one look everywhere with `style`.
+- `MultiContactPickerTheme`, a theme extension for every colour. Avatars use six fixed colours picked by a stable hash of the name.
+- Sticky section headers. On phones in landscape the search field moves into the header so more rows fit.
 - `MultiContactPicker.show()` opens the picker as a page, dialog or bottom sheet and returns the result.
 - Search by name, number or email, ignoring accents.
 - A-Z section headers and a scrubbable index.

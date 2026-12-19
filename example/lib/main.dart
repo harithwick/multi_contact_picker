@@ -53,6 +53,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool _fakeContacts = false;
   PickerPresentation _presentation = PickerPresentation.page;
+  PickerStyle _style = PickerStyle.adaptive;
   ContactSelectionMode _mode = ContactSelectionMode.contact;
   int? _max;
   bool _search = true;
@@ -64,6 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final result = await MultiContactPicker.show(
       context,
       presentation: _presentation,
+      style: _style,
       source: _fakeContacts ? FakeContactsSource.generated(250) : null,
       selectionMode: _mode,
       maxSelection: _max,
@@ -123,6 +125,24 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: const Text('250 made-up contacts, no permission needed'),
             value: _fakeContacts,
             onChanged: (v) => setState(() => _fakeContacts = v),
+          ),
+          _option(
+            'Look',
+            SegmentedButton<PickerStyle>(
+              segments: const [
+                ButtonSegment(
+                  value: PickerStyle.adaptive,
+                  label: Text('Adaptive'),
+                ),
+                ButtonSegment(
+                  value: PickerStyle.material,
+                  label: Text('Android'),
+                ),
+                ButtonSegment(value: PickerStyle.cupertino, label: Text('iOS')),
+              ],
+              selected: {_style},
+              onSelectionChanged: (v) => setState(() => _style = v.single),
+            ),
           ),
           _option(
             'Open as',

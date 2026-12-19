@@ -3,6 +3,9 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import 'scope.dart';
 
 /// A vertical strip of letters. Tapping or dragging over it calls [onLetter].
 class AlphabetIndex extends StatefulWidget {
@@ -34,6 +37,7 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
     final letter = letters[i];
     if (letter != _active) {
       setState(() => _active = letter);
+      HapticFeedback.selectionClick();
       widget.onLetter(letter);
     }
   }
@@ -42,7 +46,11 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scope = PickerScope.of(context);
+    final colors = scope.colors;
+    final text = PickerText.of(context);
+    final letterStyle = (scope.cupertino ? text.iosIndex : text.mdLabelSmall)
+        .copyWith(color: colors.accent, fontWeight: FontWeight.w600);
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
@@ -68,10 +76,7 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
                       child: Text(
                         letters[i],
                         textScaler: TextScaler.noScaling,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w600,
-                        ),
+                        style: letterStyle,
                       ),
                     )
                   : (i % step == step ~/ 2
@@ -79,7 +84,7 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
                             width: 3,
                             height: 3,
                             decoration: BoxDecoration(
-                              color: theme.colorScheme.primary,
+                              color: colors.accent,
                               shape: BoxShape.circle,
                             ),
                           )
@@ -114,7 +119,8 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
                 ),
               ),
             ),
-            if (_active != null)
+            // iOS shows no bubble: the list moving is the feedback.
+            if (_active != null && !scope.cupertino)
               Positioned(
                 right: 40,
                 top: height / 2 - 32,
@@ -124,14 +130,16 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
                     height: 64,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
+                      color: colors.accentContainer,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(
                       _active!,
                       textScaler: TextScaler.noScaling,
-                      style: theme.textTheme.headlineMedium?.copyWith(
-                        color: theme.colorScheme.onPrimaryContainer,
+                      style: TextStyle(
+                        fontSize: 28,
+                        height: 36 / 28,
+                        color: colors.onAccentContainer,
                       ),
                     ),
                   ),

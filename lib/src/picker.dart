@@ -1,17 +1,25 @@
-// Flutter 3.47 moved Material into package:material_ui. This package keeps
-// importing flutter/material.dart so it works on Flutter 3.38 and later.
+// Flutter 3.47 moved Material and Cupertino into their own packages. This
+// package keeps importing the SDK libraries so it works on Flutter 3.38 and
+// later.
 // ignore_for_file: deprecated_member_use
 
+import 'dart:async';
+
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 
 import 'controller.dart';
 import 'models.dart';
 import 'source.dart';
 import 'strings.dart';
+import 'theme.dart';
 import 'widgets/alphabet_index.dart';
 import 'widgets/contact_tile.dart';
+import 'widgets/parts.dart';
 import 'widgets/permission_view.dart';
+import 'widgets/scope.dart';
 
 /// Builds a custom row. Call [toggle] when the row is tapped.
 typedef ContactTileBuilder =
@@ -42,6 +50,7 @@ class MultiContactPicker extends StatefulWidget {
     super.key,
     this.controller,
     this.source,
+    this.style = PickerStyle.adaptive,
     this.selectionMode = ContactSelectionMode.contact,
     this.require = ContactRequirement.none,
     this.filter,
@@ -54,7 +63,7 @@ class MultiContactPicker extends StatefulWidget {
     this.showSelectAll = true,
     this.strings = const MultiContactPickerStrings(),
     this.tileBuilder,
-    this.tileExtent = 72,
+    this.tileExtent,
     this.permissionDeniedBuilder,
     this.onConfirm,
     this.onCancel,
@@ -76,6 +85,10 @@ class MultiContactPicker extends StatefulWidget {
   /// Where contacts come from. Defaults to the device address book. Use
   /// [FakeContactsSource] for tests, simulators and demos.
   final ContactsSource? source;
+
+  /// Cupertino on iOS and Material 3 on Android by default. Colours come from
+  /// the app's theme; see [MultiContactPickerTheme].
+  final PickerStyle style;
 
   final ContactSelectionMode selectionMode;
   final ContactRequirement require;
@@ -106,9 +119,10 @@ class MultiContactPicker extends StatefulWidget {
   /// Replaces the default row.
   final ContactTileBuilder? tileBuilder;
 
-  /// The height of each row before text scaling. Rows have a fixed height so
-  /// the A-Z index can jump straight to a letter on long lists.
-  final double tileExtent;
+  /// The height of each row before text scaling: 60 on iOS and 72 on Android
+  /// by default. Rows have a fixed height so the A-Z index can jump straight
+  /// to a letter on long lists.
+  final double? tileExtent;
 
   final PermissionDeniedBuilder? permissionDeniedBuilder;
 
@@ -150,6 +164,7 @@ class MultiContactPicker extends StatefulWidget {
   static Future<List<PickedContact>?> show(
     BuildContext context, {
     PickerPresentation presentation = PickerPresentation.page,
+    PickerStyle style = PickerStyle.adaptive,
     ContactsSource? source,
     ContactSelectionMode selectionMode = ContactSelectionMode.contact,
     ContactRequirement require = ContactRequirement.none,
@@ -166,6 +181,7 @@ class MultiContactPicker extends StatefulWidget {
   }) {
     final picker = MultiContactPicker(
       source: source,
+      style: style,
       selectionMode: selectionMode,
       require: require,
       filter: filter,
@@ -179,6 +195,24 @@ class MultiContactPicker extends StatefulWidget {
       tileBuilder: tileBuilder,
       permissionDeniedBuilder: permissionDeniedBuilder,
     );
+    if (style.isCupertino(context)) {
+      final wide = MediaQuery.sizeOf(context).shortestSide >= 600;
+      return switch (presentation) {
+        PickerPresentation.page => Navigator.of(context).push(
+          CupertinoPageRoute<List<PickedContact>>(
+            fullscreenDialog: true,
+            builder: (_) => picker,
+          ),
+        ),
+        // iPad gets a form sheet; an iPhone has no room for a dialog.
+        PickerPresentation.dialog when wide => _dialog(context, picker, 12),
+        PickerPresentation.dialog || PickerPresentation.bottomSheet =>
+          showCupertinoSheet<List<PickedContact>>(
+            context: context,
+            builder: (_) => picker,
+          ),
+      };
+    }
     return switch (presentation) {
       PickerPresentation.page => Navigator.of(context).push(
         MaterialPageRoute<List<PickedContact>>(
@@ -186,20 +220,7 @@ class MultiContactPicker extends StatefulWidget {
           builder: (_) => picker,
         ),
       ),
-      PickerPresentation.dialog => showDialog<List<PickedContact>>(
-        context: context,
-        builder: (_) => Dialog(
-          clipBehavior: Clip.antiAlias,
-          insetPadding: const EdgeInsets.symmetric(
-            horizontal: 24,
-            vertical: 48,
-          ),
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
-            child: picker,
-          ),
-        ),
-      ),
+      PickerPresentation.dialog => _dialog(context, picker, 28),
       PickerPresentation.bottomSheet =>
         showModalBottomSheet<List<PickedContact>>(
           context: context,
@@ -207,10 +228,34 @@ class MultiContactPicker extends StatefulWidget {
           useSafeArea: true,
           showDragHandle: true,
           clipBehavior: Clip.antiAlias,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          ),
           builder: (_) =>
               FractionallySizedBox(heightFactor: 0.92, child: picker),
         ),
     };
+  }
+
+  static Future<List<PickedContact>?> _dialog(
+    BuildContext context,
+    Widget picker,
+    double radius,
+  ) {
+    return showDialog<List<PickedContact>>(
+      context: context,
+      builder: (_) => Dialog(
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 48),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 720),
+          child: picker,
+        ),
+      ),
+    );
   }
 
   @override
@@ -224,14 +269,20 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   final _scrollController = ScrollController();
   final _searchController = TextEditingController();
 
-  /// The picker has its own messenger so snack bars work in any app,
-  /// including apps that use package:material_ui.
-  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
-
   /// Rows in display order: a section letter (String) or a contact.
   List<Object> _rows = const [];
   Map<String, int> _letterRow = const {};
   List<PickerContact>? _rowsFor;
+
+  /// The limit notice on screen, if any.
+  String? _notice;
+  Timer? _noticeTimer;
+
+  /// iOS: the header shows a hairline once the list scrolls under it.
+  bool _scrolled = false;
+
+  bool _cupertino = false;
+  late MultiContactPickerTheme _colors;
 
   MultiContactPickerStrings get _s => widget.strings;
 
@@ -239,6 +290,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _scrollController.addListener(_onScroll);
     _attach();
   }
 
@@ -277,6 +329,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _noticeTimer?.cancel();
     _controller.removeListener(_changed);
     if (_ownsController) _controller.dispose();
     _scrollController.dispose();
@@ -296,6 +349,12 @@ class _MultiContactPickerState extends State<MultiContactPicker>
 
   void _changed() {
     if (mounted) setState(() {});
+  }
+
+  void _onScroll() {
+    final scrolled =
+        _scrollController.hasClients && _scrollController.offset > 0;
+    if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
   }
 
   // Actions
@@ -322,15 +381,26 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     final result = _controller.toggle(contact);
     switch (result) {
       case ToggleResult.limitReached:
-        _announce(_s.maxReached(_controller.maxSelection ?? 0), snack: true);
+        _limitReached();
       case ToggleResult.needsChoice:
-        final value = await _chooseValue(contact);
-        if (value != null &&
-            mounted &&
-            !_controller.select(contact, value: value)) {
-          _announce(_s.maxReached(_controller.maxSelection ?? 0), snack: true);
+        final value = await chooseContactValue(
+          context,
+          contact: contact,
+          values: _controller.choicesFor(contact),
+          phone: _controller.selectionMode == ContactSelectionMode.phone,
+          cupertino: _cupertino,
+          colors: _colors,
+          strings: _s,
+        );
+        if (value != null && mounted) {
+          if (_controller.select(contact, value: value)) {
+            _selectionHaptic();
+          } else {
+            _limitReached();
+          }
         }
       case ToggleResult.selected || ToggleResult.unselected:
+        _selectionHaptic();
         if (_controller.maxSelection == 1 &&
             result == ToggleResult.selected &&
             _controller.minSelection <= 1 &&
@@ -341,55 +411,24 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     }
   }
 
-  void _announce(String message, {bool snack = false}) {
-    if (snack) {
-      final messenger = _messengerKey.currentState;
-      if (messenger != null) {
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(message)));
-        return;
-      }
+  void _selectionHaptic() {
+    if (_cupertino) HapticFeedback.selectionClick();
+  }
+
+  void _limitReached() {
+    final message = _s.maxReached(_controller.maxSelection ?? 0);
+    if (_cupertino) {
+      HapticFeedback.heavyImpact();
     }
+    _noticeTimer?.cancel();
+    setState(() => _notice = message);
+    _noticeTimer = Timer(Duration(seconds: _cupertino ? 2 : 4), () {
+      if (mounted) setState(() => _notice = null);
+    });
     SemanticsService.sendAnnouncement(
       View.of(context),
       message,
       Directionality.of(context),
-    );
-  }
-
-  Future<ContactValue?> _chooseValue(PickerContact contact) {
-    final values = _controller.choicesFor(contact);
-    final isPhone = _controller.selectionMode == ContactSelectionMode.phone;
-    return showModalBottomSheet<ContactValue>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
-              child: Text(
-                '${isPhone ? _s.choosePhone : _s.chooseEmail}: ${contact.displayName}',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-            ),
-            for (final v in values)
-              ListTile(
-                leading: Icon(
-                  isPhone ? Icons.phone_outlined : Icons.email_outlined,
-                ),
-                title: Text(v.value),
-                subtitle: v.label == null ? null : Text(v.label!),
-                onTap: () => Navigator.of(context).pop(v),
-              ),
-            const SizedBox(height: 8),
-          ],
-        ),
-      ),
     );
   }
 
@@ -419,23 +458,41 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   }
 
   double get _textScale => MediaQuery.textScalerOf(context).scale(16) / 16;
-  double get _rowExtent => widget.tileExtent * _textScale.clamp(1.0, 3.0);
-  double get _headerExtent => 32 * _textScale.clamp(1.0, 2.0);
+  double get _rowExtent =>
+      (widget.tileExtent ?? (_cupertino ? 60 : 72)) *
+      _textScale.clamp(1.0, 3.0);
+  double get _headerExtent =>
+      (_cupertino ? 28 : 40) * _textScale.clamp(1.0, 2.0);
 
-  void _jumpTo(String letter) {
-    final row = _letterRow[letter];
-    if (row == null || !_scrollController.hasClients) return;
+  double _offsetOf(int row) {
     var offset = 0.0;
     for (var i = 0; i < row; i++) {
       offset += _rows[i] is String ? _headerExtent : _rowExtent;
     }
+    return offset;
+  }
+
+  void _jumpTo(String letter) {
+    final row = _letterRow[letter];
+    if (row == null || !_scrollController.hasClients) return;
     final max = _scrollController.position.maxScrollExtent;
-    _scrollController.jumpTo(offset.clamp(0, max));
+    _scrollController.jumpTo(_offsetOf(row).clamp(0, max));
   }
 
   String? _subtitleFor(PickerContact c) {
+    if (!c.hasName) {
+      // The name line already shows this value: say what kind it is.
+      final shown = [
+        ...c.phones,
+        ...c.emails,
+      ].where((v) => v.value == c.displayName).firstOrNull;
+      if (shown != null) {
+        final label = shown.label;
+        if (label == null || label.isEmpty) return null;
+        return label[0].toUpperCase() + label.substring(1);
+      }
+    }
     final subtitle = _subtitleText(c);
-    // A nameless contact already shows its number or email as the name.
     return subtitle == c.displayName ? null : subtitle;
   }
 
@@ -459,7 +516,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     }
   }
 
-  Widget _tile(BuildContext context, PickerContact c) {
+  Widget _tile(BuildContext context, int index, PickerContact c) {
     final selected = _controller.isSelected(c.id);
     void toggle() => _toggle(c);
     if (widget.tileBuilder != null) {
@@ -470,6 +527,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     if (legacy != null) {
       return InkWell(onTap: toggle, child: legacy(context, c, selected));
     }
+    final next = index + 1 < _rows.length ? _rows[index + 1] : null;
     return ContactTile(
       contact: c,
       selected: selected,
@@ -478,6 +536,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       thumbnail: c.hasThumbnail ? _controller.thumbnail(c) : null,
       avatarColor: widget.leadingAvatarColor,
       enabled: selected || _controller.canSelectMore,
+      showSeparator: next is PickerContact,
     );
   }
 
@@ -485,96 +544,151 @@ class _MultiContactPickerState extends State<MultiContactPicker>
 
   @override
   Widget build(BuildContext context) {
+    _cupertino = widget.style.isCupertino(context);
+    final colors = _colors = MultiContactPickerTheme.of(
+      context,
+      cupertino: _cupertino,
+    );
+    final compact = MediaQuery.sizeOf(context).height < 480;
+    final ready = _controller.state == PickerLoadState.ready;
+    final showDone =
+        widget.floatingActionButton == null &&
+        ready &&
+        !(_controller.maxSelection == 1 && _controller.minSelection <= 1);
     final showFab =
         widget.floatingActionButton != null && _controller.selectedCount > 0;
-    return ScaffoldMessenger(
-      key: _messengerKey,
-      child: Scaffold(
-        appBar: widget.appBar ?? _appBar(context),
-        // Keeps rows clear of the notch and Dynamic Island in landscape.
-        body: SafeArea(top: false, bottom: false, child: _body(context)),
-        floatingActionButton: showFab
-            ? GestureDetector(
-                behavior: HitTestBehavior.deferToChild,
-                onTap: _confirm,
-                child: widget.floatingActionButton,
-              )
-            : null,
-        bottomNavigationBar:
-            widget.floatingActionButton == null &&
-                _controller.state == PickerLoadState.ready &&
-                !(_controller.maxSelection == 1 &&
-                    _controller.minSelection <= 1)
-            ? _confirmBar(context)
-            : null,
-      ),
-    );
-  }
+    final searchInHeader = compact && widget.showSearch && ready;
 
-  PreferredSizeWidget _appBar(BuildContext context) {
-    final ready = _controller.state == PickerLoadState.ready;
-    final showBulk = widget.showSelectAll && ready;
-    final canSelectAll = _controller.maxSelection == null;
-    return AppBar(
-      automaticallyImplyLeading: false,
-      leading: IconButton(
-        icon: const Icon(Icons.close),
-        tooltip: _s.close,
-        onPressed: _close,
-      ),
-      title: Text(_s.title),
-      actions: [
-        if (showBulk && _controller.selectedCount > 0)
-          TextButton(
-            onPressed: _controller.clearSelection,
-            child: Text(_s.clear),
-          )
-        else if (showBulk &&
-            canSelectAll &&
-            _controller.visibleContacts.isNotEmpty)
-          TextButton(
-            onPressed: _controller.selectAll,
-            child: Text(_s.selectAll),
-          ),
-        const SizedBox(width: 8),
-      ],
-    );
-  }
-
-  Widget _confirmBar(BuildContext context) {
-    final count = _controller.selectedCount;
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: MediaQuery.sizeOf(context).height < 480
-            ? const EdgeInsets.fromLTRB(16, 4, 16, 4)
-            : const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Semantics(
-          hint: _s.selectedCount(count),
-          child: FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            onPressed: _controller.canConfirm ? _confirm : null,
-            child: Text(
-              _controller.maxSelection != null
-                  ? _s.doneWithLimit(count, _controller.maxSelection!)
-                  : count == 0
-                  ? _s.done
-                  : _s.doneWithCount(count),
-            ),
+    // A CupertinoApp has no Material localizations, and an app on
+    // package:material_ui may lack the SDK's; the search field needs them.
+    final missing = <LocalizationsDelegate<dynamic>>[
+      if (Localizations.of<MaterialLocalizations>(
+            context,
+            MaterialLocalizations,
+          ) ==
+          null)
+        DefaultMaterialLocalizations.delegate,
+      if (Localizations.of<CupertinoLocalizations>(
+            context,
+            CupertinoLocalizations,
+          ) ==
+          null)
+        DefaultCupertinoLocalizations.delegate,
+    ];
+    final picker = PickerScope(
+      cupertino: _cupertino,
+      colors: colors,
+      strings: _s,
+      child: Builder(
+        builder: (context) => Material(
+          color: colors.surface,
+          child: Column(
+            children: [
+              widget.appBar ?? _header(context, compact: searchInHeader),
+              Expanded(
+                child: SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: _body(context, searchInHeader: searchInHeader),
+                      ),
+                      if (_notice != null)
+                        Positioned(
+                          left: 16,
+                          right: 16,
+                          bottom: 12,
+                          child: LimitNotice(message: _notice!),
+                        ),
+                      if (showFab)
+                        PositionedDirectional(
+                          end: 16,
+                          bottom: 16,
+                          child: SafeArea(
+                            top: false,
+                            child: GestureDetector(
+                              behavior: HitTestBehavior.deferToChild,
+                              onTap: _confirm,
+                              child: widget.floatingActionButton,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+              if (showDone) _doneBar(),
+            ],
           ),
         ),
       ),
     );
+    if (missing.isEmpty) return picker;
+    return Localizations.override(
+      context: context,
+      delegates: missing,
+      child: picker,
+    );
   }
 
-  Widget _body(BuildContext context) {
+  Widget _header(BuildContext context, {required bool compact}) {
+    final ready = _controller.state == PickerLoadState.ready;
+    final showBulk = widget.showSelectAll && ready;
+    final canSelectAll = _controller.maxSelection == null;
+    String? action;
+    VoidCallback? onAction;
+    if (showBulk && _controller.selectedCount > 0) {
+      action = _s.clear;
+      onAction = _controller.clearSelection;
+    } else if (showBulk &&
+        canSelectAll &&
+        _controller.visibleContacts.isNotEmpty) {
+      action = _cupertino ? _s.cupertinoSelectAll : _s.selectAll;
+      onAction = _controller.selectAll;
+    }
+    return PickerHeader(
+      title: _s.title,
+      onClose: _close,
+      action: action,
+      onAction: onAction,
+      showSeparator: _scrolled,
+      compact: compact,
+      search: compact ? _search(dense: true) : null,
+    );
+  }
+
+  Widget _search({bool dense = false}) => PickerSearchField(
+    controller: _searchController,
+    onChanged: _controller.setQuery,
+    dense: dense,
+  );
+
+  Widget _doneBar() {
+    final count = _controller.selectedCount;
+    return DoneBar(
+      semanticsHint: _s.selectedCount(count),
+      onPressed: _controller.canConfirm ? _confirm : null,
+      label: _controller.maxSelection != null
+          ? _s.doneWithLimit(count, _controller.maxSelection!)
+          : count == 0
+          ? _s.done
+          : _s.doneWithCount(count),
+    );
+  }
+
+  Widget _body(BuildContext context, {required bool searchInHeader}) {
     switch (_controller.state) {
       case PickerLoadState.idle || PickerLoadState.loading:
-        if (_controller.contacts.isNotEmpty) return _content(context);
+        if (_controller.contacts.isNotEmpty) {
+          return _content(context, searchInHeader: searchInHeader);
+        }
         return widget.loader ??
-            const Center(child: CircularProgressIndicator());
+            Center(
+              child: _cupertino
+                  ? const CupertinoActivityIndicator(radius: 14)
+                  : const CircularProgressIndicator(),
+            );
       case PickerLoadState.permissionDenied:
         final status =
             _controller.permissionStatus ?? ContactsPermissionStatus.denied;
@@ -590,105 +704,61 @@ class _MultiContactPickerState extends State<MultiContactPicker>
         if (widget.error != null) return widget.error!(status);
         return PermissionView(
           status: status,
-          strings: _s,
           onRequest: _controller.requestPermission,
           onOpenSettings: _controller.openSettings,
         );
       case PickerLoadState.error:
         return MessageView(
-          icon: Icons.error_outline,
+          icon: _cupertino
+              ? CupertinoIcons.exclamationmark_circle
+              : Icons.error_outline,
           title: _s.loadError,
-          action: OutlinedButton(
+          action: PickerButton(
+            label: _s.retry,
             onPressed: () => _controller.load(),
-            child: Text(_s.retry),
           ),
         );
       case PickerLoadState.ready:
-        return _content(context);
+        return _content(context, searchInHeader: searchInHeader);
     }
   }
 
-  Widget _content(BuildContext context) {
+  Widget _content(BuildContext context, {required bool searchInHeader}) {
     _buildRows();
-    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).height < 480;
+    final showChips =
+        widget.showSelectedChips && _controller.selectedCount > 0 && !compact;
     return Column(
       children: [
         if (_controller.isLimited)
-          MaterialBanner(
-            content: Text(_s.limitedAccess),
-            leading: const Icon(Icons.info_outline),
-            actions: [
-              TextButton(
-                onPressed: _controller.manageLimitedAccess,
-                child: Text(_s.manageAccess),
-              ),
-            ],
-          ),
-        if (widget.showSearch)
+          LimitedAccessBanner(onAddMore: _controller.manageLimitedAccess),
+        if (widget.showSearch && !searchInHeader)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _controller.setQuery,
-              autocorrect: false,
-              enableSuggestions: false,
-              textCapitalization: TextCapitalization.none,
-              textInputAction: TextInputAction.search,
-              onTapOutside: (_) => FocusScope.of(context).unfocus(),
-              decoration: InputDecoration(
-                hintText: _s.searchHint,
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _controller.query.isEmpty
-                    ? null
-                    : IconButton(
-                        icon: const Icon(Icons.clear),
-                        tooltip: _s.clear,
-                        onPressed: () {
-                          _searchController.clear();
-                          _controller.setQuery('');
-                        },
-                      ),
-                filled: true,
-                fillColor: theme.colorScheme.surfaceContainerHigh,
-                isDense: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(28),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
+            child: _search(),
           ),
+        // The chips slide in rather than shoving the list under the finger.
         // Phones in landscape have little height, so the chips give way to
-        // the list there. The confirm button still shows the count.
-        if (widget.showSelectedChips &&
-            _controller.selectedCount > 0 &&
-            MediaQuery.sizeOf(context).height >= 480)
-          SizedBox(
-            height: 48 * _textScale.clamp(1.0, 2.5),
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final p in _controller.selected)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: Center(
-                      child: Chip(
-                        label: Text(p.displayName),
-                        onDeleted: () => _controller.deselect(p.id),
-                        deleteButtonTooltipMessage: _s.remove(p.displayName),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        Expanded(child: _list(context, theme)),
+        // the list there; Done still shows the count.
+        AnimatedSize(
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 300),
+          curve: Curves.easeOutCubic,
+          alignment: Alignment.topCenter,
+          child: showChips
+              ? SelectionChips(
+                  picked: _controller.selected,
+                  onRemove: (p) => _controller.deselect(p.id),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        Expanded(child: _list(context)),
       ],
     );
   }
 
-  Widget _list(BuildContext context, ThemeData theme) {
+  Widget _list(BuildContext context) {
     if (_rows.isEmpty) {
       final query = _controller.query;
       if (widget.emptyBuilder != null) {
@@ -697,7 +767,9 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       // ignore: deprecated_member_use_from_same_package
       if (query.isEmpty && widget.emptyState != null) return widget.emptyState!;
       return MessageView(
-        icon: query.isEmpty ? Icons.people_outline : Icons.search_off,
+        icon: query.isEmpty
+            ? (_cupertino ? CupertinoIcons.person_2 : Icons.people_outline)
+            : (_cupertino ? CupertinoIcons.search : Icons.search_off),
         title: query.isEmpty ? _s.noContacts : _s.noResults,
       );
     }
@@ -720,38 +792,87 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             : rowExtent,
         itemBuilder: (context, index) {
           final row = _rows[index];
-          if (row is String) {
-            return Semantics(
-              header: true,
-              child: Container(
-                alignment: AlignmentDirectional.centerStart,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                color: theme.colorScheme.surfaceContainerLow,
-                child: Text(
-                  row,
-                  style: theme.textTheme.labelLarge?.copyWith(
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-            );
-          }
-          return _tile(context, row as PickerContact);
+          if (row is String) return SectionHeader(letter: row);
+          return _tile(context, index, row as PickerContact);
         },
       ),
     );
 
-    if (!showIndex) return list;
+    if (_letterRow.isEmpty) return list;
     return Stack(
       children: [
         Positioned.fill(child: list),
+        // The current section's letter stays pinned at the top.
         Positioned(
-          right: 0,
-          top: 8,
-          bottom: 8,
-          child: AlphabetIndex(letters: letters, onLetter: _jumpTo),
+          left: 0,
+          right: showIndex ? 24 : 0,
+          top: 0,
+          height: headerExtent,
+          child: _StickyHeader(
+            controller: _scrollController,
+            headers: [
+              for (final e in _letterRow.entries) (e.key, _offsetOf(e.value)),
+            ],
+            extent: headerExtent,
+          ),
         ),
+        if (showIndex)
+          Positioned(
+            right: 0,
+            top: 8,
+            bottom: 8,
+            child: AlphabetIndex(letters: letters, onLetter: _jumpTo),
+          ),
       ],
+    );
+  }
+}
+
+/// Pins the letter of the section at the top of the list, and lets the next
+/// section's header push it up.
+class _StickyHeader extends StatelessWidget {
+  const _StickyHeader({
+    required this.controller,
+    required this.headers,
+    required this.extent,
+  });
+
+  final ScrollController controller;
+
+  /// Each section letter with the scroll offset of its header row.
+  final List<(String, double)> headers;
+  final double extent;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final offset = controller.hasClients ? controller.offset : 0.0;
+        if (offset <= 0 || headers.isEmpty) return const SizedBox.shrink();
+        var current = -1;
+        for (var i = 0; i < headers.length; i++) {
+          if (headers[i].$2 <= offset) {
+            current = i;
+          } else {
+            break;
+          }
+        }
+        if (current < 0) return const SizedBox.shrink();
+        var shift = 0.0;
+        if (current + 1 < headers.length) {
+          final gap = headers[current + 1].$2 - offset;
+          if (gap < extent) shift = gap - extent;
+        }
+        return ClipRect(
+          child: ExcludeSemantics(
+            child: Transform.translate(
+              offset: Offset(0, shift),
+              child: SectionHeader(letter: headers[current].$1),
+            ),
+          ),
+        );
+      },
     );
   }
 }

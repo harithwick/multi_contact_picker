@@ -21,7 +21,12 @@ void main() {
     expect(initialsOf('Mary Jane Watson'), 'MW');
     expect(initialsOf('😀 Emoji'), '😀E');
     expect(initialsOf('Anna-Karin Elisabeth Bergström-Lindqvist'), 'AB');
+    expect(initialsOf('Dr. Kate Bell'), 'KB');
+    expect(initialsOf('山田太郎'), '山');
+    expect(initialsOf('김 민준'), '김');
     expect(initialsOf(''), '');
+    expect(withoutHonorifics('Dr. Kate Bell'), 'Kate Bell');
+    expect(withoutHonorifics('Dr'), 'Dr');
     expect(initialsOf('   '), '');
   });
 

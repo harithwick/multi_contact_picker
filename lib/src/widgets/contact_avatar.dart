@@ -7,19 +7,24 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 
 import '../models.dart';
+import '../theme.dart';
 
-/// A round avatar with the contact's photo, or initials on a colour derived
-/// from the name.
+/// The contact's photo, or initials on one of the theme's avatar colours.
+///
+/// The colour comes from a stable hash of the name, so a person keeps their
+/// colour between launches.
 class ContactAvatar extends StatelessWidget {
   const ContactAvatar({
     super.key,
     required this.contact,
+    required this.colors,
     this.thumbnail,
     this.backgroundColor,
     this.radius = 20,
   });
 
   final PickerContact contact;
+  final MultiContactPickerTheme colors;
 
   /// Loads the photo. Usually [MultiContactPickerController.thumbnail].
   final Future<Uint8List?>? thumbnail;
@@ -29,23 +34,34 @@ class ContactAvatar extends StatelessWidget {
 
   final double radius;
 
+  /// The index into [MultiContactPickerTheme.avatarColors] for [name].
+  static int colorIndex(String name, int count) {
+    // FNV-1a: String.hashCode is not guaranteed to be stable.
+    var hash = 0x811c9dc5;
+    for (final unit in name.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return hash % count;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final hue = (contact.displayName.hashCode % 360).abs().toDouble();
+    final palette = colors.avatarColors;
     final bg =
         backgroundColor ??
-        HSLColor.fromAHSL(1, hue, 0.45, dark ? 0.32 : 0.82).toColor();
-    final fg = ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
-        ? Colors.white
-        : Colors.black87;
+        palette[colorIndex(contact.displayName, palette.length)];
+    final fg = backgroundColor == null
+        ? colors.avatarInk
+        : (ThemeData.estimateBrightnessForColor(bg) == Brightness.dark
+              ? Colors.white
+              : Colors.black87);
     final initials = contact.initials;
 
-    final fallback = CircleAvatar(
-      radius: radius,
-      backgroundColor: bg,
-      foregroundColor: fg,
+    final fallback = Container(
+      width: radius * 2,
+      height: radius * 2,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
       child: initials.isEmpty
           ? Icon(Icons.person, size: radius, color: fg)
           : Text(
@@ -53,6 +69,8 @@ class ContactAvatar extends StatelessWidget {
               style: TextStyle(
                 fontSize: radius * 0.75,
                 fontWeight: FontWeight.w600,
+                color: fg,
+                height: 1,
               ),
               maxLines: 1,
               textScaler: TextScaler.noScaling,
@@ -68,7 +86,7 @@ class ContactAvatar extends StatelessWidget {
           if (bytes == null || bytes.isEmpty) return fallback;
           return CircleAvatar(
             radius: radius,
-            backgroundColor: scheme.surfaceContainerHighest,
+            backgroundColor: bg,
             backgroundImage: MemoryImage(bytes),
           );
         },

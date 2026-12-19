@@ -1,44 +1,49 @@
-// Flutter 3.47 moved Material into package:material_ui. This package keeps
-// importing flutter/material.dart so it works on Flutter 3.38 and later.
+// Flutter 3.47 moved Material and Cupertino into their own packages. This
+// package keeps importing the SDK libraries so it works on Flutter 3.38 and
+// later.
 // ignore_for_file: deprecated_member_use
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../models.dart';
-import '../strings.dart';
+import 'parts.dart';
+import 'scope.dart';
 
 /// Explains why contacts can't be read and offers the next step.
 class PermissionView extends StatelessWidget {
   const PermissionView({
     super.key,
     required this.status,
-    required this.strings,
     required this.onRequest,
     required this.onOpenSettings,
   });
 
   final ContactsPermissionStatus status;
-  final MultiContactPickerStrings strings;
   final VoidCallback onRequest;
   final VoidCallback onOpenSettings;
 
   @override
   Widget build(BuildContext context) {
+    final scope = PickerScope.of(context);
+    final s = scope.strings;
     final action = switch (status) {
-      ContactsPermissionStatus.denied => FilledButton(
+      ContactsPermissionStatus.denied => PickerButton(
+        label: s.allowAccess,
         onPressed: onRequest,
-        child: Text(strings.allowAccess),
       ),
-      ContactsPermissionStatus.permanentlyDenied => FilledButton(
+      ContactsPermissionStatus.permanentlyDenied => PickerButton(
+        label: s.openSettings,
         onPressed: onOpenSettings,
-        child: Text(strings.openSettings),
       ),
       _ => null,
     };
     return MessageView(
-      icon: Icons.contacts_outlined,
-      title: strings.deniedTitle,
-      message: strings.messageFor(status),
+      icon: scope.cupertino
+          ? CupertinoIcons.person_crop_circle
+          : Icons.contacts_outlined,
+      title: s.deniedTitle,
+      message: s.messageFor(status),
       action: action,
     );
   }
@@ -61,28 +66,31 @@ class MessageView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final scope = PickerScope.of(context);
+    final colors = scope.colors;
+    final text = PickerText.of(context);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: theme.colorScheme.onSurfaceVariant),
+            Icon(icon, size: 48, color: colors.inkMuted),
             const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium,
+              style:
+                  (scope.cupertino ? text.iosMessageTitle : text.mdTitleMedium)
+                      .copyWith(color: colors.ink),
             ),
             if (message != null) ...[
               const SizedBox(height: 8),
               Text(
                 message!,
                 textAlign: TextAlign.center,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
+                style: (scope.cupertino ? text.iosSubhead : text.mdBodyMedium)
+                    .copyWith(color: colors.inkMuted),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 24), action!],

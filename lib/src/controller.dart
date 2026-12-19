@@ -356,9 +356,11 @@ class MultiContactPickerController extends ChangeNotifier {
 /// A contact with its search and sort keys worked out once.
 class _Indexed {
   _Indexed(this.contact)
-    : name = normalize(contact.displayName),
+    : name = normalize(withoutHonorifics(contact.displayName)),
       nameWords = normalize(contact.displayName).split(RegExp(r'\s+')),
-      section = contact.hasName ? sectionOf(contact.displayName) : '#',
+      section = contact.hasName
+          ? sectionOf(withoutHonorifics(contact.displayName))
+          : '#',
       emails = [for (final e in contact.emails) normalize(e.value)],
       phoneDigits = [for (final p in contact.phones) digitsOf(p.value)];
 

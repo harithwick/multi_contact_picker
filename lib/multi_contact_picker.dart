@@ -8,3 +8,4 @@ export 'src/models.dart';
 export 'src/picker.dart';
 export 'src/source.dart';
 export 'src/strings.dart';
+export 'src/theme.dart';

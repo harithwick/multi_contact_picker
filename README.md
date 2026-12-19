@@ -3,7 +3,7 @@
 [![pub](https://img.shields.io/pub/v/multi_contact_picker?label=pub.dev)](https://pub.dev/packages/multi_contact_picker)
 [![CI](https://github.com/harithwick/multi_contact_picker/actions/workflows/ci.yml/badge.svg)](https://github.com/harithwick/multi_contact_picker/actions/workflows/ci.yml)
 
-A Flutter contact picker that lets users select several contacts at once. It has search, an A–Z index and permission handling built in, and it works on Android and iOS.
+A Flutter contact picker that lets users select several contacts at once. It has search, an A–Z index and permission handling built in. It looks native on both platforms: Cupertino on iOS and Material 3 on Android.
 
 <p>
   <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/list.png" width="200" alt="Contact list with A–Z index">
@@ -40,6 +40,23 @@ if (picked != null) {
 ```
 
 `picked` is null if the user closed the picker. The picker asks for permission when it opens. If the user said no for good, it shows a button to open Settings.
+
+## Look and colours
+
+The picker follows the platform by default. Pass `style: PickerStyle.material` or `PickerStyle.cupertino` to use one look everywhere.
+
+Colours come from your app's theme. Android uses your `ColorScheme`. iOS uses your Cupertino primary colour, or a brighter version of your Material primary, on Apple's grey list colours. To set every colour yourself, add a `MultiContactPickerTheme` to your theme:
+
+```dart
+ThemeData(
+  extensions: [
+    MultiContactPickerTheme.cupertino(
+      brightness: Brightness.light,
+      accent: Colors.teal,
+    ),
+  ],
+)
+```
 
 ## Customisation
 
