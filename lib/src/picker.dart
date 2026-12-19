@@ -467,7 +467,14 @@ class _MultiContactPickerState extends State<MultiContactPicker>
 
   /// Rows in display order: a section letter (String) or a contact.
   List<Object> _rows = const [];
+
+  /// The first row of each letter, for the A-Z index.
   Map<String, int> _letterRow = const {};
+
+  /// Every section's letter and first row, in order. A letter can start two
+  /// sections: Android files both emoji (first) and, in some languages,
+  /// Chinese and Japanese names (last) under "…".
+  List<(String, int)> _sectionRows = const [];
   List<PickerContact>? _rowsFor;
 
   /// The limit notice on screen, if any.
@@ -648,6 +655,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     _rowsFor = visible;
     final rows = <Object>[];
     final letterRow = <String, int>{};
+    final sectionRows = <(String, int)>[];
     final headers = _showHeaders;
     final withSections =
         (headers || widget.showAlphabetIndex) && _controller.query.isEmpty;
@@ -659,7 +667,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
           current = section;
           // Without header rows the index jumps to the section's first
           // contact.
-          letterRow[section] = rows.length;
+          letterRow.putIfAbsent(section, () => rows.length);
+          sectionRows.add((section, rows.length));
           if (headers) rows.add(section);
         }
       }
@@ -667,6 +676,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     }
     _rows = rows;
     _letterRow = letterRow;
+    _sectionRows = sectionRows;
   }
 
   bool get _showHeaders =>
@@ -1061,7 +1071,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             child: _StickyHeader(
               controller: _scrollController,
               headers: [
-                for (final e in _letterRow.entries) (e.key, _offsetOf(e.value)),
+                for (final (letter, row) in _sectionRows)
+                  (letter, _offsetOf(row)),
               ],
               extent: headerExtent,
               builder: (context, letter) =>

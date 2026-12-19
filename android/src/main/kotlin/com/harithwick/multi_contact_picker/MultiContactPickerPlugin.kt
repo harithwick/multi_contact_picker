@@ -12,7 +12,6 @@ import android.os.Build
 import android.provider.ContactsContract
 import android.provider.ContactsPickerSessionContract
 import android.provider.Settings
-import android.telephony.PhoneNumberUtils
 import android.telephony.TelephonyManager
 import java.util.Locale
 import io.flutter.embedding.engine.plugins.FlutterPlugin
@@ -435,8 +434,10 @@ internal class ContactsReader(
                 val digits = number.filter { it.isDigit() }
                 return if (digits.length in 7..15) "+$digits" else null
             }
-            if (region == null) return null
-            return PhoneNumberUtils.formatNumberToE164(number, region)
+            // Local numbers are left to the Dart side, which uses the same
+            // rules on both platforms. PhoneNumberUtils accepts numbers that
+            // can't exist, such as 0412 345 678 in the US as +10412345678.
+            return null
         }
 
         fun phoneLabel(type: Int, custom: String?): String? = when (type) {

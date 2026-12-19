@@ -87,14 +87,16 @@ public class MultiContactPickerPlugin: NSObject, FlutterPlugin, ContactsHostApi 
     request.sortOrder = .userDefault
     let collation = UILocalizedIndexedCollation.current()
     let titles = collation.sectionTitles
+    // The letter comes from the same name the list is sorted by, so that a
+    // surname-first sort files "Mia Email" under E, as the Contacts app does.
+    let familyFirst = CNContactsUserDefaults.shared().sortOrder == .familyName
     var result: [ContactMessage] = []
     var row = 0
     try store.enumerateContacts(with: request) { contact, _ in
       var item = Self.message(for: contact)
       // Japanese and Chinese names index by their reading when the contact
       // has one, the way the Contacts app does.
-      let phonetic = CNContactFormatter.string(from: contact, style: .phoneticFullName)
-      let key = SortName(phonetic?.isEmpty == false ? phonetic! : item.displayName)
+      let key = SortName(Self.sortName(of: contact, familyFirst: familyFirst) ?? item.displayName)
       let section = collation.section(for: key, collationStringSelector: #selector(getter: SortName.name))
       if section >= 0 && section < titles.count {
         item.sectionLabel = titles[section]
@@ -104,6 +106,21 @@ public class MultiContactPickerPlugin: NSObject, FlutterPlugin, ContactsHostApi 
       result.append(item)
     }
     return result
+  }
+
+  /// The name the Contacts app sorts and indexes by: the reading when there
+  /// is one, in the user's sort order. Nil when the contact has no name.
+  private static func sortName(of contact: CNContact, familyFirst: Bool) -> String? {
+    func part(_ phoneticKey: String, _ phonetic: String, _ plain: String) -> String {
+      let reading = contact.isKeyAvailable(phoneticKey) ? phonetic : ""
+      return reading.isEmpty ? plain : reading
+    }
+    let given = part(CNContactPhoneticGivenNameKey, contact.phoneticGivenName, contact.givenName)
+    let family = part(CNContactPhoneticFamilyNameKey, contact.phoneticFamilyName, contact.familyName)
+    let parts = (familyFirst ? [family, given] : [given, family])
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    return parts.isEmpty ? nil : parts.joined(separator: " ")
   }
 
   /// Builds a message from whatever keys the contact carries. Contacts from

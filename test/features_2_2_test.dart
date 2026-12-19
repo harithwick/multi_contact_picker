@@ -178,6 +178,50 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('a letter used by two sections still pins its header', (
+      tester,
+    ) async {
+      // Android files emoji first and, in English, Chinese and Japanese
+      // names last, both under "…".
+      final source = FakeContactsSource(
+        contacts: [
+          PickerContact(
+            id: 'e',
+            displayName: '😀 Emoji',
+            sectionLabel: '…',
+            sortKey: '0000',
+          ),
+          for (var i = 0; i < 40; i++)
+            PickerContact(
+              id: 'a$i',
+              displayName: 'Ann ${String.fromCharCode(65 + i % 26)}$i',
+              sectionLabel: 'A',
+              sortKey: '0001${i.toString().padLeft(3, '0')}',
+            ),
+          PickerContact(
+            id: 'c',
+            displayName: '王伟',
+            sectionLabel: '…',
+            sortKey: '9999',
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        app(
+          MultiContactPicker(
+            source: source,
+            showAlphabetIndex: false,
+            showSectionHeaders: true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView), const Offset(0, -600));
+      await tester.pumpAndSettle();
+      // The "A" header row has scrolled away; the pinned copy shows it.
+      expect(find.text('A'), findsOneWidget);
+    });
+
     testWidgets('international names get their own sections', (tester) async {
       final source = FakeContactsSource(
         contacts: [
@@ -212,6 +256,9 @@ void main() {
       expect(toE164('112', region: 'DE'), isNull);
       expect(toE164('0412 345 678'), isNull);
       expect(toE164('0412 345 678', region: 'ZZ'), isNull);
+      // Not a North American number: area codes don't start with 0 or 1.
+      expect(toE164('0412 345 678', region: 'US'), isNull);
+      expect(toE164('1 015 555 2671', region: 'CA'), isNull);
     });
   });
 

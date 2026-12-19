@@ -90,8 +90,15 @@ String? toE164(String raw, {String? region}) {
 
   final upper = region!.toUpperCase();
   if (code == '1') {
-    if (digits.length == 11 && digits.startsWith('1')) return _valid(digits);
-    return digits.length == 10 ? _valid('1$digits') : null;
+    final national = digits.length == 11 && digits.startsWith('1')
+        ? digits.substring(1)
+        : digits;
+    // A North American number is 10 digits, and neither the area code nor
+    // the exchange starts with 0 or 1. Without this check a foreign local
+    // number such as 0412 345 678 would become +10412345678.
+    return RegExp(r'^[2-9]\d\d[2-9]\d{6}$').hasMatch(national)
+        ? _valid('1$national')
+        : null;
   }
   if (_trunkEight.contains(upper) &&
       digits.startsWith('8') &&
