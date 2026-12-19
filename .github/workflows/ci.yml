@@ -20,6 +20,8 @@ jobs:
       - run: flutter test
       - name: Check pub.dev score
         run: |
+          # pana converts the screenshots with the webp tools, like pub.dev does.
+          sudo apt-get update && sudo apt-get install -y webp
           dart pub global activate pana
           dart pub global run pana --exit-code-threshold 0 .
 
