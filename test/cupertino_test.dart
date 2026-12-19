@@ -27,6 +27,7 @@ Widget opener(
 );
 
 void main() {
+  _styleSwitchRegression();
   testWidgets('adaptive style is Cupertino on iOS', (tester) async {
     await tester.pumpWidget(
       iosApp(MultiContactPicker(source: FakeContactsSource.generated(30))),
@@ -215,5 +216,28 @@ void main() {
       brightness: Brightness.light,
     );
     expect(colors.avatarColors, hasLength(6));
+  });
+}
+
+void _styleSwitchRegression() {
+  testWidgets('ending a search keeps one list and does not assert', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MultiContactPicker(source: FakeContactsSource.generated(120)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).last, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), 'ame and');
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText), '');
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
   });
 }

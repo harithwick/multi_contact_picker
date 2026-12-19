@@ -352,8 +352,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   }
 
   void _onScroll() {
-    final scrolled =
-        _scrollController.hasClients && _scrollController.offset > 0;
+    final scrolled = _listOffset(_scrollController) > 0;
     if (scrolled != _scrolled) setState(() => _scrolled = scrolled);
   }
 
@@ -475,8 +474,10 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   void _jumpTo(String letter) {
     final row = _letterRow[letter];
     if (row == null || !_scrollController.hasClients) return;
-    final max = _scrollController.position.maxScrollExtent;
-    _scrollController.jumpTo(_offsetOf(row).clamp(0, max));
+    // While the list is rebuilt the controller can briefly hold two
+    // positions; jump the newest.
+    final position = _scrollController.positions.last;
+    position.jumpTo(_offsetOf(row).clamp(0, position.maxScrollExtent));
   }
 
   String? _subtitleFor(PickerContact c) {
@@ -798,24 +799,27 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       ),
     );
 
-    if (_letterRow.isEmpty) return list;
+    // Always the same Stack around the list, with or without section
+    // headers: changing the list's parent when a search starts or ends would
+    // build a second list for a frame and lose the scroll position.
     return Stack(
       children: [
         Positioned.fill(child: list),
         // The current section's letter stays pinned at the top.
-        Positioned(
-          left: 0,
-          right: showIndex ? 24 : 0,
-          top: 0,
-          height: headerExtent,
-          child: _StickyHeader(
-            controller: _scrollController,
-            headers: [
-              for (final e in _letterRow.entries) (e.key, _offsetOf(e.value)),
-            ],
-            extent: headerExtent,
+        if (_letterRow.isNotEmpty)
+          Positioned(
+            left: 0,
+            right: showIndex ? 24 : 0,
+            top: 0,
+            height: headerExtent,
+            child: _StickyHeader(
+              controller: _scrollController,
+              headers: [
+                for (final e in _letterRow.entries) (e.key, _offsetOf(e.value)),
+              ],
+              extent: headerExtent,
+            ),
           ),
-        ),
         if (showIndex)
           Positioned(
             right: 0,
@@ -826,6 +830,15 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       ],
     );
   }
+}
+
+/// The list's scroll offset. When the list is rebuilt (a style or theme
+/// change, a route leaving) the old and new list are both attached for one
+/// frame, so `controller.offset` would assert; read the newest position.
+double _listOffset(ScrollController controller) {
+  if (!controller.hasClients) return 0;
+  final position = controller.positions.last;
+  return position.hasPixels ? position.pixels : 0;
 }
 
 /// Pins the letter of the section at the top of the list, and lets the next
@@ -848,7 +861,7 @@ class _StickyHeader extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final offset = controller.hasClients ? controller.offset : 0.0;
+        final offset = _listOffset(controller);
         if (offset <= 0 || headers.isEmpty) return const SizedBox.shrink();
         var current = -1;
         for (var i = 0; i < headers.length; i++) {

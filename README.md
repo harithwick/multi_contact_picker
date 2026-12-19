@@ -6,10 +6,10 @@
 A Flutter contact picker that lets users select several contacts at once. It has search, an A–Z index and permission handling built in. It looks native on both platforms: Cupertino on iOS and Material 3 on Android.
 
 <p>
-  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/list.png" width="200" alt="Contact list with A–Z index">
-  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/search.png" width="200" alt="Searching contacts">
-  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/selected.png" width="200" alt="Several contacts selected">
-  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/dark.png" width="200" alt="Dark mode">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/ios_list.png" width="200" alt="iOS: contacts with a few selected">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/android_list.png" width="200" alt="Android: contacts with a few selected">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/ios_search.png" width="200" alt="iOS: searching contacts">
+  <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/android_dark.png" width="200" alt="Android: dark mode">
 </p>
 
 ## Install
