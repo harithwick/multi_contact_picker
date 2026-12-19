@@ -56,7 +56,8 @@ class MultiContactPickerController extends ChangeNotifier {
   }) : assert(maxSelection == null || maxSelection > 0),
        assert(minSelection >= 0),
        source = source ?? DeviceContactsSource(),
-       _initialIds = initiallySelected.toSet();
+       _initialIds = initiallySelected.toSet(),
+       _hadInitialSelection = initiallySelected.isNotEmpty;
 
   final ContactsSource source;
 
@@ -77,6 +78,7 @@ class MultiContactPickerController extends ChangeNotifier {
   final int minSelection;
 
   final Set<String> _initialIds;
+  final bool _hadInitialSelection;
 
   PickerLoadState _state = PickerLoadState.idle;
   PickerLoadState get state => _state;
@@ -128,8 +130,12 @@ class MultiContactPickerController extends ChangeNotifier {
       maxSelection == 1 ||
       _selected.length < maxSelection!;
 
-  /// True when enough contacts are selected to confirm.
-  bool get canConfirm => _selected.length >= minSelection;
+  /// True when enough contacts are selected to confirm. When the picker
+  /// opened with a selection, confirming an empty one is allowed too, so the
+  /// user can remove everything they picked before.
+  bool get canConfirm =>
+      _selected.length >= minSelection ||
+      (_hadInitialSelection && _selected.isEmpty);
 
   final Map<String, Future<Uint8List?>> _thumbnails = {};
   int _loadToken = 0;
@@ -207,8 +213,9 @@ class MultiContactPickerController extends ChangeNotifier {
     final byId = {for (final c in _contacts) c.id: c};
     _selected.removeWhere((id, _) => !byId.containsKey(id));
     for (final id in _initialIds) {
+      if (maxSelection != null && _selected.length >= maxSelection!) break;
       final c = byId[id];
-      if (c != null && !_selected.containsKey(id) && canSelectMore) {
+      if (c != null && !_selected.containsKey(id)) {
         _selected[id] = _defaultPick(c);
       }
     }

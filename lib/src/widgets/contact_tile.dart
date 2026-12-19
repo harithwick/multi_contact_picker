@@ -54,10 +54,13 @@ class ContactTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(
               children: [
-                ContactAvatar(
-                  contact: contact,
-                  thumbnail: thumbnail,
-                  backgroundColor: avatarColor,
+                Opacity(
+                  opacity: enabled ? 1 : 0.5,
+                  child: ContactAvatar(
+                    contact: contact,
+                    thumbnail: thumbnail,
+                    backgroundColor: avatarColor,
+                  ),
                 ),
                 const SizedBox(width: 16),
                 Expanded(

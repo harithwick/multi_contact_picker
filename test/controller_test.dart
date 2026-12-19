@@ -100,6 +100,19 @@ void main() {
       expect(ctl.contacts.map((e) => e.id), ['3', '1', '4']);
     });
 
+    test('initiallySelected never exceeds maxSelection', () async {
+      final ctl = make(initial: ['1', '2', '3'], max: 1);
+      await ctl.load();
+      expect(ctl.selectedCount, 1);
+    });
+
+    test('an initial selection can be cleared and confirmed', () async {
+      final ctl = make(initial: ['2']);
+      await ctl.load();
+      ctl.clearSelection();
+      expect(ctl.canConfirm, isTrue);
+    });
+
     test('initiallySelected is applied after loading', () async {
       final ctl = make(initial: ['2', 'missing']);
       await ctl.load();

@@ -62,7 +62,8 @@ final picked = await MultiContactPicker.show(
 Every option is documented in the [API reference](https://pub.dev/documentation/multi_contact_picker/latest/). Two worth knowing:
 
 - **Simulators and tests:** pass `source: FakeContactsSource.generated(100)` to show made-up contacts without any permission prompt.
-- **Apps on `material_ui`:** the picker uses `package:flutter/material.dart`. Add Flutter's `MaterialUiCompatibilityBridge` in `MaterialApp.builder` so it picks up your theme, as the [example app](example/lib/main.dart) does.
+- **Apps on `material_ui`:** the picker uses `package:flutter/material.dart`. Add Flutter's `MaterialUiCompatibilityBridge` in `MaterialApp.builder` so it picks up your theme, and wrap a custom `tileBuilder` row in `Material(type: MaterialType.transparency)`, as the [example app](example/lib/main.dart) does.
+- **iOS Settings:** iOS restarts your app when the user changes contacts access in Settings. That's normal, and the picker loads with the new access next time it opens.
 
 ## Migrating from 1.x
 

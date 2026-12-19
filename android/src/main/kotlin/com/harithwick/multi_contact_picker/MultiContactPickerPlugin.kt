@@ -213,7 +213,8 @@ internal class ContactsReader(private val resolver: ContentResolver) {
                 ContactsContract.CommonDataKinds.StructuredName.CONTENT_ITEM_TYPE,
                 ContactsContract.CommonDataKinds.Organization.CONTENT_ITEM_TYPE,
             ),
-            "${ContactsContract.Data.IS_PRIMARY} DESC",
+            // Keep the order the user entered values in.
+            "${ContactsContract.Data._ID} ASC",
         )?.use { c ->
             val idCol = c.getColumnIndexOrThrow(ContactsContract.Data.CONTACT_ID)
             val typeCol = c.getColumnIndexOrThrow(ContactsContract.Data.MIMETYPE)

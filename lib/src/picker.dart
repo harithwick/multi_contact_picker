@@ -205,7 +205,7 @@ class MultiContactPicker extends StatefulWidget {
           context: context,
           isScrollControlled: true,
           useSafeArea: true,
-          showDragHandle: false,
+          showDragHandle: true,
           clipBehavior: Clip.antiAlias,
           builder: (_) =>
               FractionallySizedBox(heightFactor: 0.92, child: picker),
@@ -434,6 +434,12 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   }
 
   String? _subtitleFor(PickerContact c) {
+    final subtitle = _subtitleText(c);
+    // A nameless contact already shows its number or email as the name.
+    return subtitle == c.displayName ? null : subtitle;
+  }
+
+  String? _subtitleText(PickerContact c) {
     final picked = _controller.pickedFor(c.id);
     switch (_controller.selectionMode) {
       case ContactSelectionMode.email:
@@ -485,7 +491,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       key: _messengerKey,
       child: Scaffold(
         appBar: widget.appBar ?? _appBar(context),
-        body: _body(context),
+        // Keeps rows clear of the notch and Dynamic Island in landscape.
+        body: SafeArea(top: false, bottom: false, child: _body(context)),
         floatingActionButton: showFab
             ? GestureDetector(
                 behavior: HitTestBehavior.deferToChild,
@@ -506,8 +513,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
 
   PreferredSizeWidget _appBar(BuildContext context) {
     final ready = _controller.state == PickerLoadState.ready;
-    final showBulk =
-        widget.showSelectAll && _controller.maxSelection == null && ready;
+    final showBulk = widget.showSelectAll && ready;
+    final canSelectAll = _controller.maxSelection == null;
     return AppBar(
       automaticallyImplyLeading: false,
       leading: IconButton(
@@ -522,7 +529,9 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             onPressed: _controller.clearSelection,
             child: Text(_s.clear),
           )
-        else if (showBulk && _controller.visibleContacts.isNotEmpty)
+        else if (showBulk &&
+            canSelectAll &&
+            _controller.visibleContacts.isNotEmpty)
           TextButton(
             onPressed: _controller.selectAll,
             child: Text(_s.selectAll),
@@ -544,8 +553,14 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(48),
             ),
-            onPressed: _controller.canConfirm && count > 0 ? _confirm : null,
-            child: Text(count == 0 ? _s.done : _s.doneWithCount(count)),
+            onPressed: _controller.canConfirm ? _confirm : null,
+            child: Text(
+              _controller.maxSelection != null
+                  ? _s.doneWithLimit(count, _controller.maxSelection!)
+                  : count == 0
+                  ? _s.done
+                  : _s.doneWithCount(count),
+            ),
           ),
         ),
       ),
@@ -610,39 +625,53 @@ class _MultiContactPickerState extends State<MultiContactPicker>
         if (widget.showSearch)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: SearchBar(
+            child: TextField(
               controller: _searchController,
-              hintText: _s.searchHint,
-              leading: const Icon(Icons.search),
-              elevation: const WidgetStatePropertyAll(0),
               onChanged: _controller.setQuery,
-              trailing: [
-                if (_controller.query.isNotEmpty)
-                  IconButton(
-                    icon: const Icon(Icons.clear),
-                    tooltip: _s.clear,
-                    onPressed: () {
-                      _searchController.clear();
-                      _controller.setQuery('');
-                    },
-                  ),
-              ],
+              autocorrect: false,
+              enableSuggestions: false,
+              textCapitalization: TextCapitalization.none,
+              textInputAction: TextInputAction.search,
+              onTapOutside: (_) => FocusScope.of(context).unfocus(),
+              decoration: InputDecoration(
+                hintText: _s.searchHint,
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: _controller.query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.clear),
+                        tooltip: _s.clear,
+                        onPressed: () {
+                          _searchController.clear();
+                          _controller.setQuery('');
+                        },
+                      ),
+                filled: true,
+                fillColor: theme.colorScheme.surfaceContainerHigh,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(28),
+                  borderSide: BorderSide.none,
+                ),
+              ),
             ),
           ),
         if (widget.showSelectedChips && _controller.selectedCount > 0)
           SizedBox(
-            height: 48,
+            height: 48 * _textScale.clamp(1.0, 2.5),
             child: ListView(
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.symmetric(horizontal: 12),
               children: [
-                for (final p in _controller.selected.reversed)
+                for (final p in _controller.selected)
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: InputChip(
-                      label: Text(p.displayName),
-                      onDeleted: () => _controller.deselect(p.id),
-                      deleteButtonTooltipMessage: _s.clear,
+                    child: Center(
+                      child: Chip(
+                        label: Text(p.displayName),
+                        onDeleted: () => _controller.deselect(p.id),
+                        deleteButtonTooltipMessage: _s.remove(p.displayName),
+                      ),
                     ),
                   ),
               ],
@@ -676,6 +705,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       controller: _scrollController,
       child: ListView.builder(
         controller: _scrollController,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         padding: EdgeInsets.only(right: showIndex ? 24 : 0, bottom: 24),
         itemCount: _rows.length,
         itemExtentBuilder: (index, _) =>

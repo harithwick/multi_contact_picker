@@ -133,7 +133,10 @@ public class MultiContactPickerPlugin: NSObject, FlutterPlugin, ContactsHostApi 
         host?.dismiss(animated: false)
         continuation.resume(returning: true)
       }
-      let controller = UIHostingController(rootView: LimitedAccessPickerHost(onDone: finish))
+      // Apple calls the picker's completion off the main thread, but UIKit
+      // dismissal must happen on it.
+      let finishOnMain = { DispatchQueue.main.async { finish() } }
+      let controller = UIHostingController(rootView: LimitedAccessPickerHost(onDone: finishOnMain))
       controller.view.backgroundColor = .clear
       controller.modalPresentationStyle = .overFullScreen
       host = controller

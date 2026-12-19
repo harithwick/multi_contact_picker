@@ -81,13 +81,31 @@ class _HomeScreenState extends State<HomeScreen> {
     bool selected,
     VoidCallback toggle,
   ) {
-    return ListTile(
-      onTap: toggle,
-      title: Text(contact.displayName),
-      subtitle: Text('${contact.phones.length} numbers'),
-      trailing: Icon(selected ? Icons.favorite : Icons.favorite_border),
+    // The picker is built with flutter/material.dart, so a material_ui
+    // ListTile needs its own Material to draw on.
+    return Material(
+      type: MaterialType.transparency,
+      child: ListTile(
+        onTap: toggle,
+        title: Text(contact.displayName),
+        subtitle: Text('${contact.phones.length} numbers'),
+        trailing: Icon(selected ? Icons.favorite : Icons.favorite_border),
+      ),
     );
   }
+
+  /// A label with a control under it, so long labels never squeeze it.
+  Widget _option(String label, Widget control) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: Theme.of(context).textTheme.titleSmall),
+        const SizedBox(height: 8),
+        SizedBox(width: double.infinity, child: control),
+      ],
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -102,9 +120,9 @@ class _HomeScreenState extends State<HomeScreen> {
             value: _fakeContacts,
             onChanged: (v) => setState(() => _fakeContacts = v),
           ),
-          ListTile(
-            title: const Text('Open as'),
-            trailing: SegmentedButton<PickerPresentation>(
+          _option(
+            'Open as',
+            SegmentedButton<PickerPresentation>(
               segments: const [
                 ButtonSegment(
                   value: PickerPresentation.page,
@@ -124,9 +142,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   setState(() => _presentation = s.first),
             ),
           ),
-          ListTile(
-            title: const Text('Pick'),
-            trailing: SegmentedButton<ContactSelectionMode>(
+          _option(
+            'Pick',
+            SegmentedButton<ContactSelectionMode>(
               segments: const [
                 ButtonSegment(
                   value: ContactSelectionMode.contact,
@@ -145,9 +163,9 @@ class _HomeScreenState extends State<HomeScreen> {
               onSelectionChanged: (s) => setState(() => _mode = s.first),
             ),
           ),
-          ListTile(
-            title: const Text('Limit'),
-            trailing: DropdownButton<int?>(
+          _option(
+            'Limit',
+            DropdownButton<int?>(
               value: _max,
               items: const [
                 DropdownMenuItem(value: null, child: Text('No limit')),
@@ -173,9 +191,9 @@ class _HomeScreenState extends State<HomeScreen> {
             value: _customTiles,
             onChanged: (v) => setState(() => _customTiles = v),
           ),
-          ListTile(
-            title: const Text('Theme'),
-            trailing: SegmentedButton<ThemeMode>(
+          _option(
+            'Theme',
+            SegmentedButton<ThemeMode>(
               segments: const [
                 ButtonSegment(value: ThemeMode.system, label: Text('Auto')),
                 ButtonSegment(value: ThemeMode.light, label: Text('Light')),

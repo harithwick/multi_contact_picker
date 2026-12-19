@@ -230,6 +230,19 @@ void main() {
     expect(controller.selected.single.phone?.label, 'work');
   });
 
+  testWidgets('landscape phone with the A-Z index has no overflow', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(2532, 1170);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      app(MultiContactPicker(source: FakeContactsSource.generated(250))),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('works in dark mode with large text', (tester) async {
     await tester.pumpWidget(
       MaterialApp(

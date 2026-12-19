@@ -18,7 +18,9 @@ void main() {
   test('initialsOf handles extra spaces and empty input', () {
     expect(initialsOf('Ada  Lovelace'), 'AL');
     expect(initialsOf('  cher '), 'C');
-    expect(initialsOf('Mary Jane Watson'), 'MJ');
+    expect(initialsOf('Mary Jane Watson'), 'MW');
+    expect(initialsOf('😀 Emoji'), '😀E');
+    expect(initialsOf('Anna-Karin Elisabeth Bergström-Lindqvist'), 'AB');
     expect(initialsOf(''), '');
     expect(initialsOf('   '), '');
   });

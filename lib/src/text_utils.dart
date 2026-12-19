@@ -1,3 +1,5 @@
+import 'package:characters/characters.dart';
+
 const _accents = {
   'à': 'a', 'á': 'a', 'â': 'a', 'ã': 'a', 'ä': 'a', 'å': 'a', 'ā': 'a',
   'ą': 'a', 'ă': 'a', //
@@ -38,11 +40,17 @@ String sectionOf(String name) {
   return code >= 65 && code <= 90 ? first : '#';
 }
 
-/// Up to two initials from [name]. Safe with extra spaces and empty input.
+/// Initials from the first and last word of [name], such as "AB" for
+/// "Anna-Karin Elisabeth Bergström". Safe with extra spaces, empty input and
+/// emoji.
 String initialsOf(String name) {
-  final words = name.trim().split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
-  return words
-      .take(2)
-      .map((w) => String.fromCharCode(w.runes.first).toUpperCase())
-      .join();
+  final words = name
+      .trim()
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.isEmpty) return '';
+  String first(String w) => w.characters.first.toUpperCase();
+  if (words.length == 1) return first(words.single);
+  return first(words.first) + first(words.last);
 }

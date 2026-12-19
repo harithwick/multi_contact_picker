@@ -33,6 +33,8 @@ class MultiContactPickerStrings {
     this.doneWithCount = _doneWithCount,
     this.maxReached = _maxReached,
     this.selectedCount = _selectedCount,
+    this.doneWithLimit = _doneWithLimit,
+    this.remove = _remove,
   });
 
   final String title;
@@ -66,6 +68,12 @@ class MultiContactPickerStrings {
   /// Read by screen readers, such as "3 selected".
   final String Function(int count) selectedCount;
 
+  /// The confirm button when there is a limit, such as "Done (2 of 3)".
+  final String Function(int count, int max) doneWithLimit;
+
+  /// The tooltip on a chip's remove button, such as "Remove Ada".
+  final String Function(String name) remove;
+
   /// The message for a permission state.
   String messageFor(ContactsPermissionStatus status) => switch (status) {
     ContactsPermissionStatus.permanentlyDenied => permanentlyDeniedMessage,
@@ -77,4 +85,6 @@ class MultiContactPickerStrings {
   static String _maxReached(int max) =>
       'You can select up to $max ${max == 1 ? 'contact' : 'contacts'}.';
   static String _selectedCount(int count) => '$count selected';
+  static String _doneWithLimit(int count, int max) => 'Done ($count of $max)';
+  static String _remove(String name) => 'Remove $name';
 }

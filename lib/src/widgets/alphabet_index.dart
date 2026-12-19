@@ -20,15 +20,18 @@ class AlphabetIndex extends StatefulWidget {
 }
 
 class _AlphabetIndexState extends State<AlphabetIndex> {
+  static const _maxLetterHeight = 18.0;
+  static const _minLetterHeight = 11.0;
   String? _active;
 
-  void _handle(Offset local, double height) {
-    if (widget.letters.isEmpty || height <= 0) return;
-    final i = (local.dy / height * widget.letters.length).floor().clamp(
+  void _handle(Offset local, double top, double span) {
+    final letters = widget.letters;
+    if (letters.isEmpty || span <= 0) return;
+    final i = ((local.dy - top) / span * letters.length).floor().clamp(
       0,
-      widget.letters.length - 1,
+      letters.length - 1,
     );
-    final letter = widget.letters[i];
+    final letter = letters[i];
     if (letter != _active) {
       setState(() => _active = letter);
       widget.onLetter(letter);
@@ -43,37 +46,69 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
+        final letters = widget.letters;
+        // Letters sit close together in the middle. When there isn't room
+        // for all of them (landscape), every other one is drawn as a dot,
+        // but dragging still reaches every letter.
+        final fits = height / letters.length >= _minLetterHeight;
+        final letterHeight = fits
+            ? (height / letters.length).clamp(0.0, _maxLetterHeight)
+            : height / letters.length;
+        final span = letterHeight * letters.length;
+        final top = (height - span) / 2;
+        final step = fits ? 1 : (_minLetterHeight / letterHeight).ceil();
+
+        Widget label(int i) {
+          final show = i % step == 0;
+          return SizedBox(
+            height: letterHeight,
+            child: Center(
+              child: show
+                  ? FittedBox(
+                      child: Text(
+                        letters[i],
+                        textScaler: TextScaler.noScaling,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    )
+                  : (i % step == step ~/ 2
+                        ? Container(
+                            width: 3,
+                            height: 3,
+                            decoration: BoxDecoration(
+                              color: theme.colorScheme.primary,
+                              shape: BoxShape.circle,
+                            ),
+                          )
+                        : const SizedBox.shrink()),
+            ),
+          );
+        }
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
-            Semantics(
-              label: 'Alphabet index',
+            // Screen reader users have the search field instead.
+            ExcludeSemantics(
               child: GestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapDown: (d) => _handle(d.localPosition, height),
+                onTapDown: (d) => _handle(d.localPosition, top, span),
                 onTapUp: (_) => _end(),
-                onVerticalDragStart: (d) => _handle(d.localPosition, height),
-                onVerticalDragUpdate: (d) => _handle(d.localPosition, height),
+                onVerticalDragStart: (d) => _handle(d.localPosition, top, span),
+                onVerticalDragUpdate: (d) =>
+                    _handle(d.localPosition, top, span),
                 onVerticalDragEnd: (_) => _end(),
                 onVerticalDragCancel: _end,
                 child: SizedBox(
                   width: 24,
+                  height: height,
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      for (final l in widget.letters)
-                        Flexible(
-                          child: FittedBox(
-                            child: Text(
-                              l,
-                              textScaler: TextScaler.noScaling,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ),
+                      for (var i = 0; i < letters.length; i++) label(i),
                     ],
                   ),
                 ),
@@ -94,6 +129,7 @@ class _AlphabetIndexState extends State<AlphabetIndex> {
                     ),
                     child: Text(
                       _active!,
+                      textScaler: TextScaler.noScaling,
                       style: theme.textTheme.headlineMedium?.copyWith(
                         color: theme.colorScheme.onPrimaryContainer,
                       ),
