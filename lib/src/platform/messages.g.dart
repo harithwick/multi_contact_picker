@@ -114,15 +114,34 @@ enum PermissionStatusMessage {
   restricted,
 }
 
+/// Whether the phone's own contact picker can be used without permission.
+enum SystemPickerSupportMessage {
+  /// It can return several contacts (iOS, Android 17 and later).
+  multiple,
+
+  /// It returns one contact at a time (Android 16 and older).
+  single,
+
+  /// There is no system picker.
+  unavailable,
+}
+
+/// What the system picker asks the user to choose.
+enum SystemPickerFieldMessage { contact, phone, email }
+
 class LabeledValueMessage {
-  LabeledValueMessage({required this.value, this.label});
+  LabeledValueMessage({required this.value, this.label, this.normalized});
 
   String value;
 
   String? label;
 
+  /// Phones only: the number in E.164 form (+61412345678), when the platform
+  /// knows it.
+  String? normalized;
+
   List<Object?> _toList() {
-    return <Object?>[value, label];
+    return <Object?>[value, label, normalized];
   }
 
   Object encode() {
@@ -134,6 +153,7 @@ class LabeledValueMessage {
     return LabeledValueMessage(
       value: result[0]! as String,
       label: result[1] as String?,
+      normalized: result[2] as String?,
     );
   }
 
@@ -146,7 +166,9 @@ class LabeledValueMessage {
     if (identical(this, other)) {
       return true;
     }
-    return _deepEquals(value, other.value) && _deepEquals(label, other.label);
+    return _deepEquals(value, other.value) &&
+        _deepEquals(label, other.label) &&
+        _deepEquals(normalized, other.normalized);
   }
 
   @override
@@ -155,7 +177,7 @@ class LabeledValueMessage {
 
   @override
   String toString() {
-    return 'LabeledValueMessage(value: $value, label: $label)';
+    return 'LabeledValueMessage(value: $value, label: $label, normalized: $normalized)';
   }
 }
 
@@ -169,6 +191,8 @@ class ContactMessage {
     required this.phones,
     required this.emails,
     required this.hasThumbnail,
+    this.sectionLabel,
+    this.sortKey,
   });
 
   String id;
@@ -187,6 +211,13 @@ class ContactMessage {
 
   bool hasThumbnail;
 
+  /// The index letter the phone's own Contacts app uses for this contact,
+  /// such as "A", "Б" or "あ".
+  String? sectionLabel;
+
+  /// Sorts contacts in the phone's own order for the user's language.
+  String? sortKey;
+
   List<Object?> _toList() {
     return <Object?>[
       id,
@@ -197,6 +228,8 @@ class ContactMessage {
       phones,
       emails,
       hasThumbnail,
+      sectionLabel,
+      sortKey,
     ];
   }
 
@@ -215,6 +248,8 @@ class ContactMessage {
       phones: (result[5]! as List<Object?>).cast<LabeledValueMessage>(),
       emails: (result[6]! as List<Object?>).cast<LabeledValueMessage>(),
       hasThumbnail: result[7]! as bool,
+      sectionLabel: result[8] as String?,
+      sortKey: result[9] as String?,
     );
   }
 
@@ -234,7 +269,9 @@ class ContactMessage {
         _deepEquals(organization, other.organization) &&
         _deepEquals(phones, other.phones) &&
         _deepEquals(emails, other.emails) &&
-        _deepEquals(hasThumbnail, other.hasThumbnail);
+        _deepEquals(hasThumbnail, other.hasThumbnail) &&
+        _deepEquals(sectionLabel, other.sectionLabel) &&
+        _deepEquals(sortKey, other.sortKey);
   }
 
   @override
@@ -243,7 +280,7 @@ class ContactMessage {
 
   @override
   String toString() {
-    return 'ContactMessage(id: $id, displayName: $displayName, givenName: $givenName, familyName: $familyName, organization: $organization, phones: $phones, emails: $emails, hasThumbnail: $hasThumbnail)';
+    return 'ContactMessage(id: $id, displayName: $displayName, givenName: $givenName, familyName: $familyName, organization: $organization, phones: $phones, emails: $emails, hasThumbnail: $hasThumbnail, sectionLabel: $sectionLabel, sortKey: $sortKey)';
   }
 }
 
@@ -257,11 +294,17 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is PermissionStatusMessage) {
       buffer.putUint8(129);
       writeValue(buffer, value.index);
-    } else if (value is LabeledValueMessage) {
+    } else if (value is SystemPickerSupportMessage) {
       buffer.putUint8(130);
+      writeValue(buffer, value.index);
+    } else if (value is SystemPickerFieldMessage) {
+      buffer.putUint8(131);
+      writeValue(buffer, value.index);
+    } else if (value is LabeledValueMessage) {
+      buffer.putUint8(132);
       writeValue(buffer, value.encode());
     } else if (value is ContactMessage) {
-      buffer.putUint8(131);
+      buffer.putUint8(133);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -275,8 +318,14 @@ class _PigeonCodec extends StandardMessageCodec {
         final value = readValue(buffer) as int?;
         return value == null ? null : PermissionStatusMessage.values[value];
       case 130:
-        return LabeledValueMessage.decode(readValue(buffer)!);
+        final value = readValue(buffer) as int?;
+        return value == null ? null : SystemPickerSupportMessage.values[value];
       case 131:
+        final value = readValue(buffer) as int?;
+        return value == null ? null : SystemPickerFieldMessage.values[value];
+      case 132:
+        return LabeledValueMessage.decode(readValue(buffer)!);
+      case 133:
         return ContactMessage.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);
@@ -413,5 +462,70 @@ class ContactsHostApi {
       isNullValid: false,
     );
     return pigeonVar_replyValue! as bool;
+  }
+
+  /// Whether the phone's own picker is there and how many it can return.
+  Future<SystemPickerSupportMessage> systemPickerSupport() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.systemPickerSupport$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: false,
+    );
+    return pigeonVar_replyValue! as SystemPickerSupportMessage;
+  }
+
+  /// Opens the phone's own contact picker. It needs no contacts permission.
+  /// Returns null when the user cancels.
+  Future<List<ContactMessage>?> pickWithSystemPicker(
+    SystemPickerFieldMessage field,
+    bool multiple,
+    int limit,
+  ) async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.pickWithSystemPicker$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(
+      <Object?>[field, multiple, limit],
+    );
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return (pigeonVar_replyValue as List<Object?>?)?.cast<ContactMessage>();
+  }
+
+  /// The device's region as an ISO 3166 code such as "AU", used to put local
+  /// phone numbers in international form.
+  Future<String?> deviceRegion() async {
+    final pigeonVar_channelName =
+        'dev.flutter.pigeon.multi_contact_picker.ContactsHostApi.deviceRegion$pigeonVar_messageChannelSuffix';
+    final pigeonVar_channel = BasicMessageChannel<Object?>(
+      pigeonVar_channelName,
+      pigeonChannelCodec,
+      binaryMessenger: pigeonVar_binaryMessenger,
+    );
+    final Future<Object?> pigeonVar_sendFuture = pigeonVar_channel.send(null);
+    final pigeonVar_replyList = await pigeonVar_sendFuture as List<Object?>?;
+    final Object? pigeonVar_replyValue = _extractReplyValueOrThrow(
+      pigeonVar_replyList,
+      pigeonVar_channelName,
+      isNullValid: true,
+    );
+    return pigeonVar_replyValue as String?;
   }
 }

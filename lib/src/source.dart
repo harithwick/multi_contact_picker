@@ -1,8 +1,10 @@
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show MissingPluginException;
 
 import 'models.dart';
+import 'phone_format.dart';
 import 'platform/messages.g.dart';
 import 'text_utils.dart';
 
@@ -31,6 +33,25 @@ abstract class ContactsSource {
   /// iOS 18 and later: lets the user share more contacts when access is
   /// limited. Returns false where this isn't supported.
   Future<bool> presentLimitedAccessPicker();
+
+  /// Whether the phone's own contact picker is there, and whether it can pick
+  /// several contacts.
+  Future<SystemPickerSupport> systemPickerSupport() async =>
+      SystemPickerSupport.unavailable;
+
+  /// Opens the phone's own contact picker, which needs no contacts
+  /// permission. [mode] says whether the user picks contacts, phone numbers
+  /// or emails. [limit] caps how many come back; 0 means no cap. Returns
+  /// null when the user cancels.
+  Future<List<PickerContact>?> pickWithSystemPicker({
+    ContactSelectionMode mode = ContactSelectionMode.contact,
+    bool multiple = true,
+    int limit = 0,
+  }) => throw UnsupportedError('This source has no system picker.');
+
+  /// The device's country as an ISO 3166 code such as "AU", used to put
+  /// local phone numbers in international form. Null when unknown.
+  Future<String?> deviceRegion() async => null;
 }
 
 /// Reads the device address book through the plugin's native code.
@@ -39,6 +60,8 @@ class DeviceContactsSource extends ContactsSource {
     : _api = api ?? ContactsHostApi();
 
   final ContactsHostApi _api;
+
+  Future<String?>? _region;
 
   @override
   Future<ContactsPermissionStatus> checkPermission() async =>
@@ -54,24 +77,69 @@ class DeviceContactsSource extends ContactsSource {
   @override
   Future<List<PickerContact>> getContacts() async {
     final messages = await _api.getContacts();
-    return [
-      for (final m in messages)
-        PickerContact(
-          id: m.id,
-          displayName: m.displayName,
-          givenName: m.givenName,
-          familyName: m.familyName,
-          organization: m.organization,
-          phones: [
-            for (final p in m.phones) ContactValue(p.value, label: p.label),
-          ],
-          emails: [
-            for (final e in m.emails) ContactValue(e.value, label: e.label),
-          ],
-          hasThumbnail: m.hasThumbnail,
-        ),
-    ];
+    final region = await deviceRegion();
+    return [for (final m in messages) _contact(m, region)];
   }
+
+  @override
+  Future<String?> deviceRegion() => _region ??= _api.deviceRegion().then(
+    (r) => r,
+    onError: (Object _) => null,
+  );
+
+  @override
+  Future<SystemPickerSupport> systemPickerSupport() async {
+    try {
+      return switch (await _api.systemPickerSupport()) {
+        SystemPickerSupportMessage.multiple => SystemPickerSupport.multiple,
+        SystemPickerSupportMessage.single => SystemPickerSupport.single,
+        SystemPickerSupportMessage.unavailable =>
+          SystemPickerSupport.unavailable,
+      };
+    } on MissingPluginException {
+      return SystemPickerSupport.unavailable;
+    }
+  }
+
+  @override
+  Future<List<PickerContact>?> pickWithSystemPicker({
+    ContactSelectionMode mode = ContactSelectionMode.contact,
+    bool multiple = true,
+    int limit = 0,
+  }) async {
+    final field = switch (mode) {
+      ContactSelectionMode.contact => SystemPickerFieldMessage.contact,
+      ContactSelectionMode.phone => SystemPickerFieldMessage.phone,
+      ContactSelectionMode.email => SystemPickerFieldMessage.email,
+    };
+    final messages = await _api.pickWithSystemPicker(field, multiple, limit);
+    if (messages == null) return null;
+    final region = await deviceRegion();
+    return [for (final m in messages) _contact(m, region)];
+  }
+
+  static PickerContact _contact(ContactMessage m, String? region) =>
+      PickerContact(
+        id: m.id,
+        displayName: m.displayName,
+        givenName: m.givenName,
+        familyName: m.familyName,
+        organization: m.organization,
+        phones: [
+          for (final p in m.phones)
+            ContactValue(
+              p.value,
+              label: p.label,
+              e164: p.normalized ?? toE164(p.value, region: region),
+            ),
+        ],
+        emails: [
+          for (final e in m.emails) ContactValue(e.value, label: e.label),
+        ],
+        hasThumbnail: m.hasThumbnail,
+        sectionLabel: m.sectionLabel,
+        sortKey: m.sortKey,
+      );
 
   @override
   Future<Uint8List?> getThumbnail(String id) => _api.getThumbnail(id);
@@ -101,6 +169,9 @@ class FakeContactsSource extends ContactsSource {
     this.statusAfterRequest = ContactsPermissionStatus.granted,
     this.delay = Duration.zero,
     this.error,
+    this.pickerSupport = SystemPickerSupport.multiple,
+    this.systemPickResult,
+    this.region = 'AU',
   }) : contacts = contacts ?? generate(40);
 
   /// A fake with [count] generated contacts.
@@ -124,7 +195,24 @@ class FakeContactsSource extends ContactsSource {
   /// When set, [getContacts] throws this.
   Object? error;
 
+  /// What [systemPickerSupport] returns.
+  SystemPickerSupport pickerSupport;
+
+  /// What the simulated system picker returns. Null means the user
+  /// cancelled. When unset, it returns the first three [contacts] that have
+  /// the value the mode asks for.
+  List<PickerContact>? Function(
+    ContactSelectionMode mode,
+    bool multiple,
+    int limit,
+  )?
+  systemPickResult;
+
+  /// What [deviceRegion] returns.
+  String? region;
+
   int requestCount = 0;
+  int systemPickCount = 0;
   int openSettingsCount = 0;
   int limitedPickerCount = 0;
 
@@ -167,6 +255,37 @@ class FakeContactsSource extends ContactsSource {
     limitedPickerCount++;
     return status == ContactsPermissionStatus.limited;
   }
+
+  @override
+  Future<SystemPickerSupport> systemPickerSupport() async => pickerSupport;
+
+  @override
+  Future<List<PickerContact>?> pickWithSystemPicker({
+    ContactSelectionMode mode = ContactSelectionMode.contact,
+    bool multiple = true,
+    int limit = 0,
+  }) async {
+    await _wait();
+    systemPickCount++;
+    if (pickerSupport == SystemPickerSupport.unavailable) {
+      throw UnsupportedError('No system picker.');
+    }
+    final custom = systemPickResult;
+    if (custom != null) return custom(mode, multiple, limit);
+    final eligible = contacts.where(
+      (c) => switch (mode) {
+        ContactSelectionMode.contact => true,
+        ContactSelectionMode.phone => c.phones.isNotEmpty,
+        ContactSelectionMode.email => c.emails.isNotEmpty,
+      },
+    );
+    var count = multiple ? 3 : 1;
+    if (limit > 0 && limit < count) count = limit;
+    return eligible.take(count).toList();
+  }
+
+  @override
+  Future<String?> deviceRegion() async => region;
 
   static const _first = [
     'Amélie',
@@ -252,7 +371,13 @@ class FakeContactsSource extends ContactsSource {
         return PickerContact(
           id: 'fake-$i',
           displayName: '',
-          phones: const [ContactValue('+61 400 000 007', label: 'mobile')],
+          phones: const [
+            ContactValue(
+              '+61 400 000 007',
+              label: 'mobile',
+              e164: '+61400000007',
+            ),
+          ],
         );
       }
       final first = _first[i % _first.length];
@@ -261,9 +386,14 @@ class FakeContactsSource extends ContactsSource {
           '+61 4${random.nextInt(100).toString().padLeft(2, '0')} '
           '${random.nextInt(1000).toString().padLeft(3, '0')} '
           '${random.nextInt(1000).toString().padLeft(3, '0')}';
+      ContactValue phone(String label) {
+        final n = number();
+        return ContactValue(n, label: label, e164: toE164(n));
+      }
+
       final phones = <ContactValue>[
-        if (i % 5 != 4) ContactValue(number(), label: 'mobile'),
-        if (i % 3 == 0) ContactValue(number(), label: 'work'),
+        if (i % 5 != 4) phone('mobile'),
+        if (i % 3 == 0) phone('work'),
       ];
       final emails = <ContactValue>[
         if (i % 2 == 0)
@@ -286,6 +416,39 @@ class FakeContactsSource extends ContactsSource {
         emails: emails,
       );
     });
+  }
+
+  /// Sample contacts with Cyrillic, Greek, Chinese, Japanese, Korean and
+  /// Arabic names, without platform index letters, to show how the picker
+  /// files them on its own.
+  static List<PickerContact> international() {
+    const names = [
+      'Анна Иванова',
+      'Борис Петров',
+      'Дмитрий Смирнов',
+      'Ελένη Παπαδοπούλου',
+      '王伟',
+      '李娜',
+      '佐藤 花子',
+      'たなか ゆき',
+      '김민준',
+      '이서연',
+      'محمد علي',
+    ];
+    return [
+      for (var i = 0; i < names.length; i++)
+        PickerContact(
+          id: 'intl-$i',
+          displayName: names[i],
+          phones: [
+            ContactValue(
+              '04${(10 + i).toString()} 555 ${(100 + i).toString()}',
+              label: 'mobile',
+              e164: toE164('04${10 + i} 555 ${100 + i}', region: 'AU'),
+            ),
+          ],
+        ),
+    ];
   }
 
   @visibleForTesting

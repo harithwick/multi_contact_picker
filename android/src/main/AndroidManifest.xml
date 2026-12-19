@@ -2,4 +2,14 @@
     <!-- The picker only reads contacts. Apps add this permission automatically
          through manifest merging. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+
+    <!-- From Android 11 an app sees only the apps it declares here, so without
+         this the phone's own contact picker looks missing and the picker falls
+         back to its own list. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.PICK" />
+            <data android:mimeType="vnd.android.cursor.dir/contact" />
+        </intent>
+    </queries>
 </manifest>

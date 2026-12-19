@@ -52,6 +52,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   bool _fakeContacts = false;
+  bool _phonePicker = false;
   PickerPresentation _presentation = PickerPresentation.page;
   PickerStyle _style = PickerStyle.adaptive;
   ContactSelectionMode _mode = ContactSelectionMode.contact;
@@ -64,9 +65,19 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _open() async {
     final result = await MultiContactPicker.show(
       context,
+      mode: _phonePicker
+          ? ContactPickerMode.systemPreferred
+          : ContactPickerMode.inApp,
       presentation: _presentation,
       style: _style,
-      source: _fakeContacts ? FakeContactsSource.generated(250) : null,
+      source: _fakeContacts
+          ? FakeContactsSource(
+              contacts: [
+                ...FakeContactsSource.generate(250),
+                ...FakeContactsSource.international(),
+              ],
+            )
+          : null,
       selectionMode: _mode,
       maxSelection: _max,
       initiallySelected: _picked.map((p) => p.id),
@@ -125,6 +136,15 @@ class _HomeScreenState extends State<HomeScreen> {
             subtitle: const Text('250 made-up contacts, no permission needed'),
             value: _fakeContacts,
             onChanged: (v) => setState(() => _fakeContacts = v),
+          ),
+          SwitchListTile(
+            title: const Text("Use the phone's own picker"),
+            subtitle: const Text(
+              'No contacts permission. Falls back to the list where the '
+              'phone can only pick one contact.',
+            ),
+            value: _phonePicker,
+            onChanged: (v) => setState(() => _phonePicker = v),
           ),
           _option(
             'Look',
@@ -243,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
               title: Text(p.displayName),
               subtitle: Text(
                 [
-                  p.phone?.value,
+                  p.phone?.e164 ?? p.phone?.value,
                   p.email?.value,
                 ].whereType<String>().join(' · '),
               ),

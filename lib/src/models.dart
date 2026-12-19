@@ -26,10 +26,17 @@ enum ContactsPermissionStatus {
 /// A phone number or email address with its label, such as "mobile" or "work".
 @immutable
 class ContactValue {
-  const ContactValue(this.value, {this.label});
+  const ContactValue(this.value, {this.label, this.e164});
 
+  /// The value exactly as saved in the address book.
   final String value;
   final String? label;
+
+  /// Phones only: the number in the standard international form (E.164),
+  /// such as `+61412345678`. Local numbers get the device's country code.
+  /// Null for emails, and for numbers that can't be put in that form, such
+  /// as short codes.
+  final String? e164;
 
   @override
   bool operator ==(Object other) =>
@@ -54,6 +61,8 @@ class PickerContact {
     this.phones = const [],
     this.emails = const [],
     this.hasThumbnail = false,
+    this.sectionLabel,
+    this.sortKey,
   }) : hasName = displayName.trim().isNotEmpty,
        displayName = _resolveName(displayName, organization, phones, emails);
 
@@ -75,6 +84,16 @@ class PickerContact {
 
   /// Whether a photo can be loaded with [ContactsSource.getThumbnail].
   final bool hasThumbnail;
+
+  /// The index letter the phone's own Contacts app files this contact under,
+  /// such as "A", "Б", "ㄱ" or "あ". Null when the platform doesn't say; the
+  /// picker then works it out from the name.
+  final String? sectionLabel;
+
+  /// Sorts contacts in the order the phone's Contacts app uses for the
+  /// user's language. Compare with [String.compareTo]. Null when the platform
+  /// doesn't say; the picker then sorts by name.
+  final String? sortKey;
 
   /// Up to two initials for the avatar.
   String get initials => initialsOf(hasName ? displayName : '');
@@ -174,4 +193,37 @@ enum PickerPresentation {
 
   /// A tall modal bottom sheet.
   bottomSheet,
+}
+
+/// How [MultiContactPicker.show] lets the user pick.
+enum ContactPickerMode {
+  /// This package's own list, with search, an index and your styling. Needs
+  /// contacts permission, which the picker asks for.
+  inApp,
+
+  /// The phone's own contact picker when it can pick several contacts, and
+  /// the in-app list otherwise. Needs no permission when the phone's picker
+  /// is used.
+  ///
+  /// iOS: always the phone's picker. Android 17 and later: the phone's
+  /// picker. Older Android: the phone's picker only picks one contact, so
+  /// this uses the in-app list unless `maxSelection` is 1.
+  systemPreferred,
+
+  /// Always the phone's own contact picker, so the app never asks for
+  /// contacts permission. On Android 16 and earlier it picks one contact.
+  /// Falls back to the in-app list only where the phone has no picker.
+  system,
+}
+
+/// What the phone's own contact picker can do on this device.
+enum SystemPickerSupport {
+  /// It can return several contacts (iOS, Android 17 and later).
+  multiple,
+
+  /// It returns one contact (Android 16 and earlier).
+  single,
+
+  /// There is no system picker.
+  unavailable,
 }

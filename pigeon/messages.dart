@@ -33,10 +33,29 @@ enum PermissionStatusMessage {
   restricted,
 }
 
+/// Whether the phone's own contact picker can be used without permission.
+enum SystemPickerSupportMessage {
+  /// It can return several contacts (iOS, Android 17 and later).
+  multiple,
+
+  /// It returns one contact at a time (Android 16 and older).
+  single,
+
+  /// There is no system picker.
+  unavailable,
+}
+
+/// What the system picker asks the user to choose.
+enum SystemPickerFieldMessage { contact, phone, email }
+
 class LabeledValueMessage {
-  LabeledValueMessage({required this.value, this.label});
+  LabeledValueMessage({required this.value, this.label, this.normalized});
   String value;
   String? label;
+
+  /// Phones only: the number in E.164 form (+61412345678), when the platform
+  /// knows it.
+  String? normalized;
 }
 
 class ContactMessage {
@@ -55,6 +74,13 @@ class ContactMessage {
   List<LabeledValueMessage> phones;
   List<LabeledValueMessage> emails;
   bool hasThumbnail;
+
+  /// The index letter the phone's own Contacts app uses for this contact,
+  /// such as "A", "Б" or "あ".
+  String? sectionLabel;
+
+  /// Sorts contacts in the phone's own order for the user's language.
+  String? sortKey;
 }
 
 @HostApi()
@@ -78,4 +104,20 @@ abstract class ContactsHostApi {
   /// with the app when access is limited. Returns false where unsupported.
   @async
   bool presentLimitedAccessPicker();
+
+  /// Whether the phone's own picker is there and how many it can return.
+  SystemPickerSupportMessage systemPickerSupport();
+
+  /// Opens the phone's own contact picker. It needs no contacts permission.
+  /// Returns null when the user cancels.
+  @async
+  List<ContactMessage>? pickWithSystemPicker(
+    SystemPickerFieldMessage field,
+    bool multiple,
+    int limit,
+  );
+
+  /// The device's region as an ISO 3166 code such as "AU", used to put local
+  /// phone numbers in international form.
+  String? deviceRegion();
 }

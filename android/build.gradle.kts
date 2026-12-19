@@ -1,5 +1,5 @@
 group = "com.harithwick.multi_contact_picker"
-version = "2.1.0"
+version = "2.2.0"
 
 buildscript {
     val kotlinVersion = "2.4.20"
@@ -28,7 +28,8 @@ plugins {
 android {
     namespace = "com.harithwick.multi_contact_picker"
 
-    compileSdk = 36
+    // 37 for Android 17's contact picker; older devices are still supported.
+    compileSdk = 37
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -46,6 +47,12 @@ android {
 
     defaultConfig {
         minSdk = 24
+        // The Android 17 picker code only runs on Android 17 and uses
+        // constants the compiler inlines, so apps that compile against an
+        // older SDK can still use the plugin.
+        aarMetadata {
+            minCompileSdk = 34
+        }
     }
 
     testOptions {

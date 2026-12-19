@@ -310,10 +310,19 @@ class SelectionChips extends StatefulWidget {
     super.key,
     required this.picked,
     required this.onRemove,
+    this.chipBuilder,
   });
 
   final List<PickedContact> picked;
   final ValueChanged<PickedContact> onRemove;
+
+  /// Replaces each default chip.
+  final Widget Function(
+    BuildContext context,
+    PickedContact picked,
+    VoidCallback remove,
+  )?
+  chipBuilder;
 
   @override
   State<SelectionChips> createState() => _SelectionChipsState();
@@ -359,6 +368,8 @@ class _SelectionChipsState extends State<SelectionChips> {
     final height = (scope.cupertino ? 44.0 : 48.0) * scale.clamp(1.0, 2.5);
 
     Widget chip(PickedContact p) {
+      final custom = widget.chipBuilder;
+      if (custom != null) return custom(context, p, () => widget.onRemove(p));
       if (!scope.cupertino) {
         return Chip(
           label: Text(p.displayName),
@@ -590,9 +601,11 @@ class SectionHeader extends StatelessWidget {
         child: Text(
           letter,
           maxLines: 1,
-          style: scope.cupertino
-              ? text.iosSection.copyWith(color: colors.ink)
-              : text.mdTitleSmall.copyWith(color: colors.accent),
+          style:
+              (scope.cupertino
+                      ? text.iosSection.copyWith(color: colors.ink)
+                      : text.mdTitleSmall.copyWith(color: colors.accent))
+                  .merge(colors.sectionStyle),
         ),
       ),
     );
