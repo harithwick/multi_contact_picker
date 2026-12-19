@@ -546,7 +546,9 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+        padding: MediaQuery.sizeOf(context).height < 480
+            ? const EdgeInsets.fromLTRB(16, 4, 16, 4)
+            : const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Semantics(
           hint: _s.selectedCount(count),
           child: FilledButton(
@@ -656,7 +658,11 @@ class _MultiContactPickerState extends State<MultiContactPicker>
               ),
             ),
           ),
-        if (widget.showSelectedChips && _controller.selectedCount > 0)
+        // Phones in landscape have little height, so the chips give way to
+        // the list there. The confirm button still shows the count.
+        if (widget.showSelectedChips &&
+            _controller.selectedCount > 0 &&
+            MediaQuery.sizeOf(context).height >= 480)
           SizedBox(
             height: 48 * _textScale.clamp(1.0, 2.5),
             child: ListView(

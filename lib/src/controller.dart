@@ -235,9 +235,15 @@ class MultiContactPickerController extends ChangeNotifier {
     if (q.isEmpty) return _contacts;
     final digits = digitsOf(q);
     final searchDigits = digits.length >= 3 && digits.length * 2 >= q.length;
+    // "kat bel" finds "Kate Bell": every word must start a word of the name.
+    final words = q.split(RegExp(r'\s+'));
+    bool nameMatches(_Indexed e) =>
+        e.name.contains(q) ||
+        (words.length > 1 &&
+            words.every((w) => e.nameWords.any((n) => n.startsWith(w))));
     return [
       for (final e in _indexed)
-        if (e.name.contains(q) ||
+        if (nameMatches(e) ||
             e.emails.any((m) => m.contains(q)) ||
             (searchDigits && e.phoneDigits.any((p) => p.contains(digits))))
           e.contact,
@@ -351,12 +357,14 @@ class MultiContactPickerController extends ChangeNotifier {
 class _Indexed {
   _Indexed(this.contact)
     : name = normalize(contact.displayName),
+      nameWords = normalize(contact.displayName).split(RegExp(r'\s+')),
       section = contact.hasName ? sectionOf(contact.displayName) : '#',
       emails = [for (final e in contact.emails) normalize(e.value)],
       phoneDigits = [for (final p in contact.phones) digitsOf(p.value)];
 
   final PickerContact contact;
   final String name;
+  final List<String> nameWords;
   final String section;
   final List<String> emails;
   final List<String> phoneDigits;

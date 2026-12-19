@@ -88,7 +88,11 @@ class _HomeScreenState extends State<HomeScreen> {
       child: ListTile(
         onTap: toggle,
         title: Text(contact.displayName),
-        subtitle: Text('${contact.phones.length} numbers'),
+        subtitle: Text(
+          contact.phones.length == 1
+              ? '1 number'
+              : '${contact.phones.length} numbers',
+        ),
         trailing: Icon(selected ? Icons.favorite : Icons.favorite_border),
       ),
     );

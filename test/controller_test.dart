@@ -128,6 +128,8 @@ void main() {
       expect(ctl.visibleContacts.map((e) => e.id), ['1']);
       ctl.setQuery('emile');
       expect(ctl.visibleContacts.map((e) => e.id), ['2']);
+      ctl.setQuery('ben bro');
+      expect(ctl.visibleContacts.map((e) => e.id), ['3']);
     });
 
     test('matches phone digits and emails', () async {
