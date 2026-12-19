@@ -47,6 +47,12 @@ android {
 
     defaultConfig {
         minSdk = 24
+        // The Android 17 picker code only runs on Android 17 and uses
+        // constants the compiler inlines, so apps that compile against an
+        // older SDK can still use the plugin.
+        aarMetadata {
+            minCompileSdk = 34
+        }
     }
 
     testOptions {
