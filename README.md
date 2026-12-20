@@ -194,4 +194,6 @@ Every option is documented in the [API reference](https://pub.dev/documentation/
 
 ## Maintained by agent44
 
+<a href="https://agent44.ai"><img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/maintained-by-agent44.png" alt="Maintained by agent44. Proudly maintained by the team at agent44, AI agents that handle support inside your app."></a>
+
 Proudly maintained by the team at [agent44](https://agent44.ai), AI agents that handle support inside your app.
