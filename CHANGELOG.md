@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.3
+
+- README: smaller screenshots so all four fit in one row on pub.dev. No code changes.
+- Android frames get a lighter metal rim so the dark-mode shot shows its outline.
+
 ## 2.3.2
 
 - README: a short "Maintained by agent44" section. No code changes.
