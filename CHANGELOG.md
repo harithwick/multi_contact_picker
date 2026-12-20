@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.3.1
+
+**Changed**
+- The README screenshots now sit in iPhone and Android phone frames.
+
 ## 2.3.0
 
 **New**

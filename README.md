@@ -36,10 +36,10 @@ A Flutter contact picker that lets users select several contacts at once. It has
 ✅ **Permissions handled:** prompts, Settings and iOS limited access
 
 <p>
-  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/ios_list.png" width="200" alt="iOS: contacts with a few selected">
-  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/android_list.png" width="200" alt="Android: contacts with a few selected">
-  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/ios_search.png" width="200" alt="iOS: searching contacts">
-  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/android_dark.png" width="200" alt="Android: dark mode">
+  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/framed/ios_list.png" width="200" alt="iOS: contacts with a few selected">
+  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/framed/android_list.png" width="200" alt="Android: contacts with a few selected">
+  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/framed/ios_search.png" width="200" alt="iOS: searching contacts">
+  <img src="https://raw.githubusercontent.com/agent44-ai/multi_contact_picker/main/doc/screenshots/framed/android_dark.png" width="200" alt="Android: dark mode">
 </p>
 
 ## Install
