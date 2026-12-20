@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.4
+
+- README: "Maintained by agent44" footer image. No code changes.
+
 ## 2.3.3
 
 - README: smaller screenshots so all four fit in one row on pub.dev. No code changes.
