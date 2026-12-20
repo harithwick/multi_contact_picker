@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.3.2
+
+- README: a short "Maintained by agent44" section. No code changes.
+
 ## 2.3.1
 
 **Changed**

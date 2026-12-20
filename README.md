@@ -191,3 +191,7 @@ Every option is documented in the [API reference](https://pub.dev/documentation/
 - Replace `contactBuilder` with `tileBuilder`, and call `toggle` when the row is tapped.
 - Replace `error` with `permissionDeniedBuilder`, and `emptyState` with `emptyBuilder`.
 - Remove `contacts_service` and `permission_handler` if nothing else in your app uses them. Android no longer needs `WRITE_CONTACTS`.
+
+## Maintained by agent44
+
+Proudly maintained by the team at [agent44](https://agent44.ai), AI agents that handle support inside your app.
