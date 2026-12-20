@@ -7,29 +7,33 @@
 
 A Flutter contact picker that lets users select several contacts at once. It has search, an A–Z index and permission handling built in. It looks native on both platforms: Cupertino on iOS and Material 3 on Android.
 
-✅ Works cross-platform: iOS and Android, with its own native code and no other plugins
+### Picking
+
+✅ **Many at once:** pick several contacts, or one phone number or email per contact
 
 ✅ **No contacts permission needed:** set `mode: ContactPickerMode.system` and the phone's own contact picker is used, so your app never asks for access
 
-✅ Pick many contacts at once, or one phone number or email per contact
+✅ **Add new contacts:** create someone without leaving the picker, using the phone's own new-contact screen (no write permission needed)
 
-✅ Looks native: Cupertino on iOS, Material 3 on Android, light and dark
+✅ **Search:** by name, number or email, ignoring accents
 
-✅ Highly customisable: colours, text, avatars, headers, chips, buttons and rows
+### Look and feel
 
-✅ Search by name, number or email, ignoring accents
+✅ **Native look:** Cupertino on iOS, Material 3 on Android, light and dark
 
-✅ Index letters in the user's language, including Chinese, Japanese, Korean and Cyrillic names
+✅ **Customisable:** colours, text, avatars, headers, chips, buttons and rows
 
-✅ Section letters that stay pinned while you scroll
+✅ **Local index letters:** in the user's language, including Chinese, Japanese, Korean and Cyrillic names, pinned while you scroll
 
-✅ Phone numbers in international format (+61412345678) next to the number as saved
+✅ **Accessible:** screen readers, large text and reduced motion
 
-✅ Add someone new without leaving the picker, using the phone's own new-contact screen (no write permission needed)
+### Under the hood
 
-✅ Handles permission prompts, Settings and iOS limited access for you
+✅ **Cross-platform:** iOS and Android, with its own native code and no other plugins
 
-✅ Accessible: screen readers, large text and reduced motion
+✅ **International numbers:** each phone number in E.164 format (+61412345678) next to the number as saved
+
+✅ **Permissions handled:** prompts, Settings and iOS limited access
 
 <p>
   <img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/screenshots/ios_list.png" width="200" alt="iOS: contacts with a few selected">
