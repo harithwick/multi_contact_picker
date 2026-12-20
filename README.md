@@ -3,6 +3,8 @@
 [![pub](https://img.shields.io/pub/v/multi_contact_picker?label=pub.dev)](https://pub.dev/packages/multi_contact_picker)
 [![CI](https://github.com/harithwick/multi_contact_picker/actions/workflows/ci.yml/badge.svg)](https://github.com/harithwick/multi_contact_picker/actions/workflows/ci.yml)
 
+<img src="https://raw.githubusercontent.com/harithwick/multi_contact_picker/main/doc/banner.png" alt="Multi Contact Picker: pick many contacts at once, with a picker that looks native on iOS and Android">
+
 A Flutter contact picker that lets users select several contacts at once. It has search, an A–Z index and permission handling built in. It looks native on both platforms: Cupertino on iOS and Material 3 on Android.
 
 ✅ Works cross-platform: iOS and Android, with its own native code and no other plugins
