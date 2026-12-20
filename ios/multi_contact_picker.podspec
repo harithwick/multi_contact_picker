@@ -9,7 +9,7 @@ Pod::Spec.new do |s|
   s.description      = <<-DESC
 Reads contacts with the Contacts framework, including iOS 18 limited access.
                        DESC
-  s.homepage         = 'https://github.com/harithwick/multi_contact_picker'
+  s.homepage         = 'https://github.com/agent44-ai/multi_contact_picker'
   s.license          = { :file => '../LICENSE' }
   s.author           = { 'harithwick' => 'https://github.com/harithwick' }
   s.source           = { :path => '.' }

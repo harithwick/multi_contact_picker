@@ -3,9 +3,9 @@ description: >-
   A customisable Flutter contact picker that lets users select several
   contacts at once, with search, an A-Z index and built-in permission handling.
 version: 2.3.0
-homepage: https://github.com/harithwick/multi_contact_picker
-repository: https://github.com/harithwick/multi_contact_picker
-issue_tracker: https://github.com/harithwick/multi_contact_picker/issues
+homepage: https://github.com/agent44-ai/multi_contact_picker
+repository: https://github.com/agent44-ai/multi_contact_picker
+issue_tracker: https://github.com/agent44-ai/multi_contact_picker/issues
 screenshots:
   - description: iOS look with a few contacts selected
     path: doc/screenshots/ios_list.png
