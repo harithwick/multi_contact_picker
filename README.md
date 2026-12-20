@@ -9,9 +9,9 @@ A Flutter contact picker that lets users select several contacts at once. It has
 
 ✅ Works cross-platform: iOS and Android, with its own native code and no other plugins
 
-✅ Pick many contacts at once, or one phone number or email per contact
+✅ **No contacts permission needed:** set `mode: ContactPickerMode.system` and the phone's own contact picker is used, so your app never asks for access
 
-✅ No permission needed: can use the phone's own contact picker instead
+✅ Pick many contacts at once, or one phone number or email per contact
 
 ✅ Looks native: Cupertino on iOS, Material 3 on Android, light and dark
 
@@ -25,7 +25,7 @@ A Flutter contact picker that lets users select several contacts at once. It has
 
 ✅ Phone numbers in international format (+61412345678) next to the number as saved
 
-✅ Add someone new without leaving the picker, using the phone's own new-contact screen
+✅ Add someone new without leaving the picker, using the phone's own new-contact screen (no write permission needed)
 
 ✅ Handles permission prompts, Settings and iOS limited access for you
 
