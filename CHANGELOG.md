@@ -10,6 +10,10 @@
 
 The phone's Contacts app saves new contacts, so no write permission is needed. On Android, when the Contacts app (such as Google Contacts) doesn't say which contact it saved, the plugin finds the contact added while the screen was open, so it is still selected.
 
+**Changed**
+- The repository moved to [agent44-ai/multi_contact_picker](https://github.com/agent44-ai/multi_contact_picker). Links in the README and pubspec point there.
+- The README's feature list is grouped under headings so it's easier to scan.
+
 ## 2.2.0
 
 **New**
