@@ -32,11 +32,13 @@ class MultiContactPickerStrings {
     this.openSettings = 'Open Settings',
     this.loadError = "Couldn't load your contacts.",
     this.retry = 'Try again',
+    this.newContact = 'New contact',
     this.doneWithCount = _doneWithCount,
     this.maxReached = _maxReached,
     this.selectedCount = _selectedCount,
     this.doneWithLimit = _doneWithLimit,
     this.remove = _remove,
+    this.addToContacts = _addToContacts,
   });
 
   final String title;
@@ -69,6 +71,9 @@ class MultiContactPickerStrings {
   final String loadError;
   final String retry;
 
+  /// The row at the top of the list that opens the new-contact screen.
+  final String newContact;
+
   /// The confirm button with a count, such as "Done (3)".
   final String Function(int count) doneWithCount;
 
@@ -84,6 +89,10 @@ class MultiContactPickerStrings {
   /// The tooltip on a chip's remove button, such as "Remove Ada".
   final String Function(String name) remove;
 
+  /// The button under a search with no matches, such as
+  /// 'Add "0412 345 678" to contacts'.
+  final String Function(String query) addToContacts;
+
   /// The message for a permission state.
   String messageFor(ContactsPermissionStatus status) => switch (status) {
     ContactsPermissionStatus.permanentlyDenied => permanentlyDeniedMessage,
@@ -97,4 +106,5 @@ class MultiContactPickerStrings {
   static String _selectedCount(int count) => '$count selected';
   static String _doneWithLimit(int count, int max) => 'Done ($count of $max)';
   static String _remove(String name) => 'Remove $name';
+  static String _addToContacts(String query) => 'Add "$query" to contacts';
 }

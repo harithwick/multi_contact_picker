@@ -269,3 +269,87 @@ class CheckCircle extends StatelessWidget {
     );
   }
 }
+
+/// The "New contact" row at the top of the list. It opens the phone's own
+/// new-contact screen.
+class NewContactTile extends StatelessWidget {
+  const NewContactTile({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.endInset = 0,
+    this.showAvatar = true,
+  });
+
+  final String label;
+  final VoidCallback onTap;
+
+  /// Room kept clear on the end side, for the A-Z index.
+  final double endInset;
+
+  /// False leaves out the round icon, to line up with rows without avatars.
+  final bool showAvatar;
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = PickerScope.of(context);
+    final colors = scope.colors;
+    final text = PickerText.of(context);
+    final cupertino = scope.cupertino;
+    final radius = colors.avatarRadius ?? 20;
+
+    final icon = Container(
+      width: radius * 2,
+      height: radius * 2,
+      decoration: BoxDecoration(
+        color: colors.accentContainer,
+        shape: colors.avatarBorderRadius == null
+            ? BoxShape.circle
+            : BoxShape.rectangle,
+        borderRadius: colors.avatarBorderRadius,
+      ),
+      child: Icon(
+        cupertino ? CupertinoIcons.person_add : Icons.person_add_alt_1,
+        size: radius,
+        color: colors.onAccentContainer,
+      ),
+    );
+    final title = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: (cupertino ? text.iosBody : text.mdBodyLarge)
+          .merge(colors.nameStyle)
+          .copyWith(color: colors.accent),
+    );
+    // Lines the icon up with the avatars below. iOS rows start with a check
+    // circle, so the icon skips that space.
+    final leadGap = cupertino ? 12.0 : 16.0;
+    final row = Padding(
+      padding: EdgeInsetsDirectional.only(start: 16, end: 16 + endInset),
+      child: Row(
+        children: [
+          if (cupertino) const SizedBox(width: 22 + 12),
+          if (showAvatar) ...[icon, SizedBox(width: leadGap)],
+          Expanded(child: title),
+        ],
+      ),
+    );
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: cupertino
+          ? CupertinoButton(
+              padding: EdgeInsets.zero,
+              pressedOpacity: 0.5,
+              onPressed: onTap,
+              child: row,
+            )
+          : Material(
+              color: Colors.transparent,
+              child: InkWell(onTap: onTap, child: row),
+            ),
+    );
+  }
+}

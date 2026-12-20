@@ -4,7 +4,8 @@ import Flutter
 import SwiftUI
 import UIKit
 
-/// Reads the device address book for the multi contact picker. Read-only.
+/// Reads the device address book for the multi contact picker. New contacts
+/// are saved by the system's own new-contact screen.
 public class MultiContactPickerPlugin: NSObject, FlutterPlugin, ContactsHostApi {
   private let store = CNContactStore()
 
@@ -66,22 +67,24 @@ public class MultiContactPickerPlugin: NSObject, FlutterPlugin, ContactsHostApi 
     }.value
   }
 
+  /// The keys the list reads for every contact.
+  fileprivate static let listKeys: [CNKeyDescriptor] = [
+    CNContactIdentifierKey as CNKeyDescriptor,
+    CNContactGivenNameKey as CNKeyDescriptor,
+    CNContactFamilyNameKey as CNKeyDescriptor,
+    CNContactPhoneticGivenNameKey as CNKeyDescriptor,
+    CNContactPhoneticFamilyNameKey as CNKeyDescriptor,
+    CNContactOrganizationNameKey as CNKeyDescriptor,
+    CNContactPhoneticOrganizationNameKey as CNKeyDescriptor,
+    CNContactPhoneNumbersKey as CNKeyDescriptor,
+    CNContactEmailAddressesKey as CNKeyDescriptor,
+    CNContactImageDataAvailableKey as CNKeyDescriptor,
+    CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
+    CNContactFormatter.descriptorForRequiredKeys(for: .phoneticFullName),
+  ]
+
   private static func readAll(from store: CNContactStore) throws -> [ContactMessage] {
-    let keys: [CNKeyDescriptor] = [
-      CNContactIdentifierKey as CNKeyDescriptor,
-      CNContactGivenNameKey as CNKeyDescriptor,
-      CNContactFamilyNameKey as CNKeyDescriptor,
-      CNContactPhoneticGivenNameKey as CNKeyDescriptor,
-      CNContactPhoneticFamilyNameKey as CNKeyDescriptor,
-      CNContactOrganizationNameKey as CNKeyDescriptor,
-      CNContactPhoneticOrganizationNameKey as CNKeyDescriptor,
-      CNContactPhoneNumbersKey as CNKeyDescriptor,
-      CNContactEmailAddressesKey as CNKeyDescriptor,
-      CNContactImageDataAvailableKey as CNKeyDescriptor,
-      CNContactFormatter.descriptorForRequiredKeys(for: .fullName),
-      CNContactFormatter.descriptorForRequiredKeys(for: .phoneticFullName),
-    ]
-    let request = CNContactFetchRequest(keysToFetch: keys)
+    let request = CNContactFetchRequest(keysToFetch: listKeys)
     request.unifyResults = true
     // The order the user chose in Settings > Contacts, in their language.
     request.sortOrder = .userDefault
@@ -292,6 +295,61 @@ public class MultiContactPickerPlugin: NSObject, FlutterPlugin, ContactsHostApi 
     return Locale.current.regionCode?.uppercased()
   }
 
+  // MARK: New contact
+
+  private var activeNewContact: NewContactDelegate?
+
+  func canCreateContact() throws -> Bool {
+    // The new-contact screen saves through this app's own access, so it is
+    // offered only when the app can read contacts.
+    let status = try checkPermission()
+    return status == .granted || status == .limited
+  }
+
+  @MainActor
+  func createContact(prefill: NewContactMessage) async throws -> ContactMessage? {
+    guard let presenter = Self.topViewController() else {
+      throw PigeonError(code: "no_view", message: "There is no screen to show the form on.", details: nil)
+    }
+    guard activeNewContact == nil else {
+      throw PigeonError(code: "already_active", message: "The new-contact screen is already open.", details: nil)
+    }
+    let draft = CNMutableContact()
+    if let name = prefill.name?.trimmingCharacters(in: .whitespaces), !name.isEmpty {
+      // Split "Ada Lovelace" the simple way; the user can fix it in the form.
+      let parts = name.split(separator: " ", maxSplits: 1).map(String.init)
+      draft.givenName = parts[0]
+      if parts.count > 1 { draft.familyName = parts[1] }
+    }
+    if let phone = prefill.phone, !phone.isEmpty {
+      draft.phoneNumbers = [
+        CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: phone))
+      ]
+    }
+    if let email = prefill.email, !email.isEmpty {
+      draft.emailAddresses = [CNLabeledValue(label: CNLabelHome, value: email as NSString)]
+    }
+    let store = self.store
+    let saved: CNContact? = await withCheckedContinuation { continuation in
+      let delegate = NewContactDelegate { [weak self] contact in
+        self?.activeNewContact = nil
+        continuation.resume(returning: contact)
+      }
+      activeNewContact = delegate
+      let form = CNContactViewController(forNewContact: draft)
+      form.contactStore = store
+      form.delegate = delegate
+      let nav = UINavigationController(rootViewController: form)
+      // A swipe down would close the form without telling the delegate.
+      nav.isModalInPresentation = true
+      presenter.present(nav, animated: true)
+    }
+    guard let saved = saved else { return nil }
+    // Read it back the way the list does, so every field is there.
+    let fresh = try? store.unifiedContact(withIdentifier: saved.identifier, keysToFetch: Self.listKeys)
+    return Self.message(for: fresh ?? saved)
+  }
+
   // MARK: Limited access (iOS 18+)
 
   @MainActor
@@ -345,6 +403,21 @@ private struct LimitedAccessPickerHost: View {
       .onChange(of: isPresented) { _, presented in
         if !presented { onDone() }
       }
+  }
+}
+
+/// Hands back the saved contact, or nil when the user cancels.
+private final class NewContactDelegate: NSObject, CNContactViewControllerDelegate {
+  private var finish: ((CNContact?) -> Void)?
+
+  init(finish: @escaping (CNContact?) -> Void) {
+    self.finish = finish
+  }
+
+  func contactViewController(_ viewController: CNContactViewController, didCompleteWith contact: CNContact?) {
+    viewController.navigationController?.dismiss(animated: true)
+    finish?(contact)
+    finish = nil
   }
 }
 

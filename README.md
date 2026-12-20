@@ -9,9 +9,9 @@ A Flutter contact picker that lets users select several contacts at once. It has
 
 ✅ Works cross-platform: iOS and Android, with its own native code and no other plugins
 
-✅ Pick many contacts at once, or one phone number or email per contact
+✅ **No contacts permission needed:** set `mode: ContactPickerMode.system` and the phone's own contact picker is used, so your app never asks for access
 
-✅ No permission needed: can use the phone's own contact picker instead
+✅ Pick many contacts at once, or one phone number or email per contact
 
 ✅ Looks native: Cupertino on iOS, Material 3 on Android, light and dark
 
@@ -24,6 +24,8 @@ A Flutter contact picker that lets users select several contacts at once. It has
 ✅ Section letters that stay pinned while you scroll
 
 ✅ Phone numbers in international format (+61412345678) next to the number as saved
+
+✅ Add someone new without leaving the picker, using the phone's own new-contact screen (no write permission needed)
 
 ✅ Handles permission prompts, Settings and iOS limited access for you
 
@@ -90,6 +92,22 @@ The plugin compiles against Android SDK 37 for Android 17's multi-select picker.
 
 If your app only uses `system`, you can drop the contacts permission from your Android app with `<uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />` in its manifest. Keep `NSContactsUsageDescription` on iOS, because App Store checks look for it in any app that includes contacts code.
 
+## Adding a new contact
+
+Pass `showAddContact: true` to put a "New contact" row at the top of the list. When a search finds nobody, the picker also offers to add the search text as a new contact, filling in the number, email or name.
+
+```dart
+final picked = await MultiContactPicker.show(
+  context,
+  showAddContact: true,
+  onContactCreated: (contact) => debugPrint('Added ${contact.displayName}'),
+);
+```
+
+Both open the phone's own new-contact screen. The phone's Contacts app saves the contact, so your app needs no write permission. Afterwards the list reloads and the new contact is selected, unless the selection limit is reached or it fails `require` or `filter`. In single-select the new contact is picked straight away.
+
+To open the screen without the picker, call `MultiContactPicker.createContact(name: ..., phone: ..., email: ...)`. It returns the saved contact, or null if the user cancelled. Some Android Contacts apps, such as Google Contacts, don't report which contact they saved; then the plugin looks for the contact added while the screen was open.
+
 ## Look and colours
 
 The picker follows the platform by default. Pass `style: PickerStyle.material` or `PickerStyle.cupertino` to use one look everywhere.
@@ -141,6 +159,7 @@ Replace any part, or switch it off:
 | `tileExtent` | Row height |
 | `hapticFeedback`, `confirmOnSingleSelect` | Turns off haptics, or waits for Done in single-select |
 | `onSelectionChanged` | Hears about every change to the selection |
+| `showAddContact`, `onContactCreated` | Adds a "New contact" row and hears about new contacts |
 
 Text styles and avatar shape live on the theme:
 

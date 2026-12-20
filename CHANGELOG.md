@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.3.0
+
+**New**
+- `showAddContact` puts a "New contact" row at the top of the list. When a search finds nobody, an "Add to contacts" button fills in the search text as the number, email or name. Both open the phone's own new-contact screen, then reload and select the new contact. `onContactCreated` reports it.
+- `MultiContactPicker.createContact()` opens the new-contact screen on its own.
+- `ContactsSource.createContact()` and `canCreateContact()`. `FakeContactsSource` simulates them, with `createResult`, `canCreate` and `lastPrefill`.
+- `MultiContactPickerStrings.newContact` and `addToContacts`.
+
+The phone's Contacts app saves new contacts, so no write permission is needed. On Android, when the Contacts app (such as Google Contacts) doesn't say which contact it saved, the plugin finds the contact added while the screen was open, so it is still selected.
+
 ## 2.2.0
 
 **New**

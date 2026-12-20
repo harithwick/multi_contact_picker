@@ -115,6 +115,8 @@ class MultiContactPicker extends StatefulWidget {
     this.chipBuilder,
     this.doneButtonBuilder,
     this.onSelectionChanged,
+    this.showAddContact = false,
+    this.onContactCreated,
   });
 
   /// Holds contacts and selection. One is created when null; the options
@@ -239,6 +241,16 @@ class MultiContactPicker extends StatefulWidget {
   /// Called whenever the selection changes.
   final ValueChanged<List<PickedContact>>? onSelectionChanged;
 
+  /// Shows a "New contact" row at the top of the list, and an "Add to
+  /// contacts" button when a search finds nobody. Both open the phone's own
+  /// new-contact screen; the search text fills in the name, number or email.
+  /// The new contact is then selected. The phone's Contacts app saves the
+  /// contact, so no write permission is needed.
+  final bool showAddContact;
+
+  /// Called after the user saves a new contact from the picker.
+  final ValueChanged<PickerContact>? onContactCreated;
+
   /// Opens the picker and returns the picked contacts, or null if the user
   /// closed it.
   ///
@@ -280,6 +292,8 @@ class MultiContactPicker extends StatefulWidget {
     DoneButtonBuilder? doneButtonBuilder,
     Widget Function(BuildContext context, String query)? emptyBuilder,
     ValueChanged<List<PickedContact>>? onSelectionChanged,
+    bool showAddContact = false,
+    ValueChanged<PickerContact>? onContactCreated,
   }) async {
     if (mode != ContactPickerMode.inApp) {
       final contacts = source ?? DeviceContactsSource();
@@ -333,6 +347,8 @@ class MultiContactPicker extends StatefulWidget {
       doneButtonBuilder: doneButtonBuilder,
       emptyBuilder: emptyBuilder,
       onSelectionChanged: onSelectionChanged,
+      showAddContact: showAddContact,
+      onContactCreated: onContactCreated,
     );
     if (style.isCupertino(context)) {
       final wide = MediaQuery.sizeOf(context).shortestSide >= 600;
@@ -381,6 +397,25 @@ class MultiContactPicker extends StatefulWidget {
   static Future<SystemPickerSupport> systemPickerSupport({
     ContactsSource? source,
   }) => (source ?? DeviceContactsSource()).systemPickerSupport();
+
+  /// Opens the phone's own new-contact screen, filled in with [name],
+  /// [phone] and [email], without showing the picker. Returns the saved
+  /// contact, or null when the user cancels.
+  ///
+  /// The phone's Contacts app saves the contact, so no write permission is
+  /// needed, but the app must be able to read contacts to get it back. When
+  /// an Android Contacts app (such as Google Contacts) doesn't report what it
+  /// saved, the plugin looks for the contact added while the screen was open.
+  static Future<PickerContact?> createContact({
+    String? name,
+    String? phone,
+    String? email,
+    ContactsSource? source,
+  }) => (source ?? DeviceContactsSource()).createContact(
+    name: name,
+    phone: phone,
+    email: email,
+  );
 
   /// Opens the phone's own contact picker straight away. It needs no
   /// contacts permission. Returns null when the user cancels, or when no
@@ -490,6 +525,15 @@ class _MultiContactPickerState extends State<MultiContactPicker>
   /// The selection last reported to [MultiContactPicker.onSelectionChanged].
   List<PickedContact> _reported = const [];
 
+  /// Whether the phone can show its new-contact screen.
+  bool _canCreate = false;
+
+  /// The new-contact screen is open.
+  bool _creating = false;
+
+  /// Whether [_rows] starts with the "New contact" row.
+  bool _rowsHaveNew = false;
+
   MultiContactPickerStrings get _s => widget.strings;
 
   @override
@@ -520,6 +564,18 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     _reported = _controller.selected;
     if (_controller.state == PickerLoadState.idle) _controller.load();
     _searchController.text = _controller.query;
+    _checkCanCreate();
+  }
+
+  Future<void> _checkCanCreate() async {
+    if (!widget.showAddContact) return;
+    bool can;
+    try {
+      can = await _controller.source.canCreateContact();
+    } catch (_) {
+      can = false;
+    }
+    if (mounted && can != _canCreate) setState(() => _canCreate = can);
   }
 
   @override
@@ -530,6 +586,8 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       if (_ownsController) _controller.dispose();
       _rowsFor = null;
       _attach();
+    } else if (widget.showAddContact && !oldWidget.showAddContact) {
+      _checkCanCreate();
     }
   }
 
@@ -552,6 +610,7 @@ class _MultiContactPickerState extends State<MultiContactPicker>
             _controller.isLimited)) {
       _controller.load(request: false);
     }
+    if (state == AppLifecycleState.resumed && !_canCreate) _checkCanCreate();
   }
 
   void _changed() {
@@ -626,6 +685,74 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     }
   }
 
+  /// Opens the phone's new-contact screen, filled in from [query], then
+  /// reloads and selects the new contact.
+  Future<void> _createContact([String query = '']) async {
+    if (_creating) return;
+    final text = query.trim();
+    final digits = text.replaceAll(RegExp(r'[^0-9]'), '');
+    final isEmail = text.contains('@');
+    final isPhone =
+        !isEmail &&
+        digits.length >= 3 &&
+        RegExp(r'^[0-9+()\-.\s]+$').hasMatch(text);
+    _creating = true;
+    PickerContact? made;
+    try {
+      made = await _controller.source.createContact(
+        name: text.isEmpty || isEmail || isPhone ? null : text,
+        phone: isPhone ? text : null,
+        email: isEmail ? text : null,
+      );
+    } catch (e) {
+      debugPrint('multi_contact_picker: could not create a contact: $e');
+    } finally {
+      _creating = false;
+    }
+    if (!mounted) return;
+    // Some Android Contacts apps don't say what they saved, so reload anyway.
+    await _controller.load(request: false);
+    if (!mounted || made == null) return;
+    widget.onContactCreated?.call(made);
+    final contact = _controller.contacts
+        .where((c) => c.id == made!.id)
+        .firstOrNull;
+    // A contact that fails [require] or [filter] isn't in the list.
+    if (contact == null) return;
+    if (_controller.query.isNotEmpty) {
+      _searchController.clear();
+      _controller.setQuery('');
+    }
+    final values = _controller.choicesFor(contact);
+    final value =
+        values.where((v) => v.value == text).firstOrNull ?? values.firstOrNull;
+    if (!_controller.isSelected(contact.id) &&
+        !_controller.select(contact, value: value)) {
+      _limitReached();
+    } else {
+      _selectionHaptic();
+      if (_controller.maxSelection == 1 &&
+          _controller.minSelection <= 1 &&
+          widget.confirmOnSingleSelect &&
+          widget.floatingActionButton == null) {
+        _confirm();
+        return;
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _scrollToContact(contact.id);
+    });
+  }
+
+  void _scrollToContact(String id) {
+    final row = _rows.indexWhere((r) => r is PickerContact && r.id == id);
+    if (row < 0 || !_scrollController.hasClients) return;
+    final position = _scrollController.positions.last;
+    // Leave the row below the pinned letter.
+    final offset = _offsetOf(row) - (_showHeaders ? _headerExtent : 0);
+    position.jumpTo(offset.clamp(0, position.maxScrollExtent));
+  }
+
   void _selectionHaptic() {
     if (_cupertino && widget.hapticFeedback) HapticFeedback.selectionClick();
   }
@@ -651,9 +778,12 @@ class _MultiContactPickerState extends State<MultiContactPicker>
 
   void _buildRows() {
     final visible = _controller.visibleContacts;
-    if (identical(visible, _rowsFor)) return;
+    final withNew =
+        widget.showAddContact && _canCreate && _controller.query.isEmpty;
+    if (identical(visible, _rowsFor) && withNew == _rowsHaveNew) return;
     _rowsFor = visible;
-    final rows = <Object>[];
+    _rowsHaveNew = withNew;
+    final rows = <Object>[if (withNew) _newContactRow];
     final letterRow = <String, int>{};
     final sectionRows = <(String, int)>[];
     final headers = _showHeaders;
@@ -1020,11 +1150,20 @@ class _MultiContactPickerState extends State<MultiContactPicker>
       }
       // ignore: deprecated_member_use_from_same_package
       if (query.isEmpty && widget.emptyState != null) return widget.emptyState!;
+      final canAdd = widget.showAddContact && _canCreate;
       return MessageView(
         icon: query.isEmpty
             ? (_cupertino ? CupertinoIcons.person_2 : Icons.people_outline)
             : (_cupertino ? CupertinoIcons.search : Icons.search_off),
         title: query.isEmpty ? _s.noContacts : _s.noResults,
+        action: canAdd
+            ? PickerButton(
+                label: query.trim().isEmpty
+                    ? _s.newContact
+                    : _s.addToContacts(query.trim()),
+                onPressed: () => _createContact(query),
+              )
+            : null,
       );
     }
 
@@ -1050,6 +1189,14 @@ class _MultiContactPickerState extends State<MultiContactPicker>
         itemBuilder: (context, index) {
           final row = _rows[index];
           if (row is String) return _sectionHeader(context, row, endInset);
+          if (identical(row, _newContactRow)) {
+            return NewContactTile(
+              label: _s.newContact,
+              onTap: _createContact,
+              endInset: endInset,
+              showAvatar: widget.showAvatars,
+            );
+          }
           return _tile(context, index, row as PickerContact, endInset);
         },
       ),
@@ -1094,6 +1241,9 @@ class _MultiContactPickerState extends State<MultiContactPicker>
     );
   }
 }
+
+/// Marks the "New contact" row in the picker's rows.
+const Object _newContactRow = Object();
 
 /// The list's scroll offset. When the list is rebuilt (a style or theme
 /// change, a route leaving) the old and new list are both attached for one
